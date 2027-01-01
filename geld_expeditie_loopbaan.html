@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Blokkeert elke verbinding naar buiten: het spel kan niets doorsturen. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>Geld Expeditie</title>
+
+<script>
+  // Vangt een typfout in het lesblok hieronder op, zodat het startscherm ze kan tonen.
+  var lesFout = null;
+  window.addEventListener('error', function (e) { lesFout = lesFout || { tekst: e.message, regel: e.lineno }; });
+</script>
+
+<script>
+/* ======================================================================
+   LESBLOK - ALLEEN DIT DEEL PAS JE AAN ALS LEERKRACHT
+
+   - 'ECO5A' is de klascode. Kopieer een hele les om er een toe te voegen.
+   - Producten heten altijd: sparen, kasbon, obligatie, aandeel.
+   - Gebruik een punt voor decimalen: 1.5 (niet 1,5).
+   - rente:  verwacht rendement in % per jaar.
+   - Een gebeurtenis start in januari van haar jaar en kan bevatten:
+       koers: { aandeel: -30 }   eenmalige waardewijziging in %
+       rente: { sparen: +1 }     vanaf dan zoveel procentpunt erbij of eraf
+       kost:  3000               bedrag dat iedereen moet betalen
+       perMaand: 400             nieuw maandbedrag vanaf dan (eerste job, opslag)
+       lening: { ... }           huis kopen of blijven huren, zie 'HUIS' in les ECO18
+         prijs: prijs van het huis          rente: vaste rente van de lening in %
+         looptijden: keuzes in jaren        inbreng: keuzes in % van de prijs
+         huur: huur die wegvalt per maand   waardestijging: van het huis, in % per jaar
+         aankoopkosten: eenmalig, in % van de prijs (notaris, registratie)
+         jaarkosten: elk jaar, in % van de prijs (onderhoud, verzekering, belasting)
+   - leeftijd: leeftijd bij de start (mag je weglaten).
+   - perMaand is wat je kunt beleggen nadat je huur betaald is.
+   - Leerlingen kunnen deze codes lezen in de broncode van de pagina.
+     Zet hier dus niets vertrouwelijks.
+   ====================================================================== */
+const VERSIE = '2.0'; // verhoog dit na elke wijziging, bv. '2.1'; het staat bovenaan in het spel
+
+const LESSEN = {
+  'ECO18': {
+    naam: 'Van 18 tot 67 jaar',
+    leeftijd: 18,
+    startkapitaal: 2000,
+    perMaand: 50,
+    startjaar: 2027,
+    jaren: 49,
+    rente: { sparen: 1.5, kasbon: 2.5, obligatie: 3, aandeel: 6 },
+    gebeurtenissen: {
+      'JOB': {
+        naam: 'Eerste job', jaar: 2034, // 25 jaar
+        perMaand: 400,
+        uitleg: 'Je verdient voor het eerst een vast loon. Na huur en andere kosten kun je meer opzijzetten.',
+      },
+      'BEER': {
+        naam: 'Beurscrash', jaar: 2038, // 29 jaar
+        koers: { aandeel: -35 },
+        uitleg: 'Beleggers verkopen massaal hun aandelen. Verkoop je ook, of wacht je af?',
+      },
+      'STIER': {
+        naam: 'Heropleving', jaar: 2040, // 31 jaar
+        koers: { aandeel: +40 },
+        uitleg: 'Het vertrouwen is terug en de beurs stijgt snel. Wie verkocht had, mist dit herstel.',
+      },
+      'HUIS': {
+        naam: 'Huis kopen?', jaar: 2042, // 33 jaar
+        lening: { prijs: 250000, rente: 3.5, looptijden: [20, 25, 30], inbreng: [10, 15, 20], huur: 950, waardestijging: 2, aankoopkosten: 5, jaarkosten: 1 },
+        uitleg: 'Je kunt een huis kopen met een lening, of blijven huren.',
+      },
+      'RENTE': {
+        naam: 'Rentestijging', jaar: 2054, // 45 jaar
+        rente: { sparen: +1, obligatie: +1 },
+        koers: { obligatie: -8 },
+        uitleg: 'De centrale bank verhoogt de rente. Bestaande obligaties worden minder waard. Een lening met vaste rente verandert niet.',
+      },
+      'KRACH': {
+        naam: 'Zware crash', jaar: 2064, // 55 jaar
+        koers: { aandeel: -45 },
+        uitleg: 'Een wereldwijde crisis. Je hebt nog twaalf jaar tot je pensioen.',
+      },
+      'HERSTEL': {
+        naam: 'Herstel', jaar: 2067, // 58 jaar
+        koers: { aandeel: +50 },
+        uitleg: 'De economie trekt weer aan. Reken na: ben je na -45% en +50% terug waar je was?',
+      },
+      'STORM': {
+        naam: 'Crash voor je pensioen', jaar: 2073, // 64 jaar
+        koers: { aandeel: -30 },
+        uitleg: 'De beurs daalt opnieuw, drie jaar voor je pensioen.',
+      },
+    },
+    vragen: [
+      'Kocht je een huis of bleef je huren? Wat deed dat met je vermogen?',
+      'Hoeveel rente en kosten betaalde je voor je huis? Was dat het waard?',
+      'Na -45% en daarna +50%: sta je weer gelijk? Reken het na.',
+      'Wat veranderde je in de laatste tien jaar voor je pensioen, en waarom?',
+    ],
+  },
+
+  'ECO5A': {
+    naam: 'Economie 5A',
+    startkapitaal: 10000,
+    perMaand: 200,
+    startjaar: 2027,
+    jaren: 20,
+    rente: { sparen: 1.5, kasbon: 2.5, obligatie: 3, aandeel: 6 },
+    gebeurtenissen: {
+      'BEER': {
+        naam: 'Beurscrash', jaar: 2032,
+        koers: { aandeel: -30 },
+        uitleg: 'Beleggers verkopen massaal hun aandelen. De koersen storten in.',
+      },
+      'RENTE': {
+        naam: 'Rentestijging', jaar: 2037,
+        rente: { sparen: +1, obligatie: +1 },
+        koers: { obligatie: -8 },
+        uitleg: 'De centrale bank verhoogt de rente. Nieuwe obligaties brengen meer op, dus bestaande obligaties worden minder waard.',
+      },
+      'DAK': {
+        naam: 'Lekkend dak', jaar: 2042,
+        kost: 3000,
+        uitleg: 'Je dak moet dringend hersteld worden. Het geld komt eerst van je spaarrekening. Volstaat dat niet, dan verkoop je kasbons, daarna obligaties en ten slotte aandelen.',
+      },
+    },
+    vragen: [
+      'Welke keuze had de meeste invloed op je resultaat?',
+      'Wat zou je anders doen als je het geld vijf jaar vroeger nodig had?',
+      'Is het hoogste eindbedrag ook de beste strategie? Waarom wel of niet?',
+    ],
+  },
+
+  'ECO80': {
+    naam: 'Economie: 80 jaar',
+    startkapitaal: 10000,
+    perMaand: 200,
+    startjaar: 2027,
+    jaren: 80,
+    rente: { sparen: 1.5, kasbon: 2.5, obligatie: 3, aandeel: 6 },
+    gebeurtenissen: {
+      'BEER': {
+        naam: 'Beurscrash', jaar: 2047,
+        koers: { aandeel: -30 },
+        uitleg: 'Beleggers verkopen massaal hun aandelen. De koersen storten in.',
+      },
+      'RENTE': {
+        naam: 'Rentestijging', jaar: 2067,
+        rente: { sparen: +1, obligatie: +1 },
+        koers: { obligatie: -8 },
+        uitleg: 'De centrale bank verhoogt de rente. Nieuwe obligaties brengen meer op, dus bestaande obligaties worden minder waard.',
+      },
+      'DAK': {
+        naam: 'Grote renovatie', jaar: 2087,
+        kost: 50000,
+        uitleg: 'Je huis moet grondig gerenoveerd worden. Het geld komt eerst van je spaarrekening. Volstaat dat niet, dan verkoop je kasbons, daarna obligaties en ten slotte aandelen.',
+      },
+    },
+    vragen: [
+      'Hoeveel van je eindbedrag is inleg en hoeveel is winst? Hoe komt dat?',
+      'In welke periode groeit je vermogen het snelst? Wat is rente op rente?',
+      'Wat zou je over 80 jaar nog kunnen kopen met dit bedrag? Denk aan inflatie.',
+    ],
+  },
+};
+/* ==================== EINDE VAN HET LESBLOK ==================== */
+</script>
+
+<style>
+:root {
+  color-scheme: light;
+  --primary: #00658f; --primary-container: #c8e6ff; --app-bar: #87ceff;
+  --surface: #f7f9fd; --card: #ffffff; --area: #e0e3e8;
+  --text: #181c20; --text-2: #41484d; --line: #c1c7ce; --error: #ba1a1a;
+  --chart-surface: #1f2429; --chart-text: #e6eaee; --chart-text-2: #a9b2ba; --chart-grid: #394149; --kruis: #ffe14d;
+  --p-sparen: #d28e05; --p-kasbon: #00a888; --p-obligatie: #e76624; --p-aandeel: #338ced; --p-huis: #e24d8b;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; min-height: 100%; }
+body { font: 15px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color: var(--text); background: var(--area); }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+
+header { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; background: var(--app-bar); }
+header h1 { font-size: 21px; font-weight: 600; }
+header .versie { color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
+header .titel { display: flex; align-items: baseline; gap: 12px; margin-right: auto; }
+.btn { padding: 8px 18px; border: 0; border-radius: 20px; background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .22); }
+.btn:hover { background: #eef6fc; }
+.btn.vol { background: var(--primary); color: #fff; }
+.btn.vol:hover { background: #005277; }
+.btn.plat { padding: 4px 8px; background: none; box-shadow: none; font-size: 13.5px; }
+.btn.plat:hover { background: rgb(0 101 143 / .1); }
+.btn:disabled { background: #d5d9de; color: #6a7178; box-shadow: none; cursor: not-allowed; }
+.kaart { padding: 16px; border-radius: 12px; background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+.fout { color: var(--error); font-size: 13.5px; min-height: 20px; }
+.zacht { color: var(--text-2); font-size: 13.5px; }
+.code { width: 100%; padding: 10px 12px; border: 1px solid #71787e; border-radius: 6px; background: var(--card); text-transform: uppercase; letter-spacing: .08em; }
+
+.start { max-width: 440px; margin: 8vh auto 0; padding: 0 16px; }
+.start .kaart { display: grid; gap: 12px; padding: 28px; border-radius: 20px; }
+.start h2 { font-size: 24px; }
+.start .code { font-size: 22px; text-align: center; }
+.start ul { margin: 0; padding-left: 20px; }
+
+.spel { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 12px; padding: 12px; align-items: start; }
+.kolom { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+.kaart h2 { font-size: 17px; }
+.groepkop { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; }
+.groepkop h3 { font-size: 15px; }
+.rij { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; margin-top: 8px; }
+.rij label { min-width: 0; }
+.rij small { color: var(--text-2); }
+.rij output { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.rij input { grid-column: 1 / -1; width: 100%; height: 24px; margin: 0; accent-color: var(--c); }
+.stip { display: inline-block; width: 11px; height: 11px; margin-right: 6px; border-radius: 3px; background: var(--c); }
+.rest { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: #ffdf9e; color: #261a00; font-weight: 600; }
+.rest.ok { background: #d5f0dc; color: #0a3d1a; }
+.acties { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+form.codeform { display: flex; gap: 8px; margin-top: 8px; }
+
+.tegels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tegel { padding: 12px 16px; }
+.tegel b { display: block; font-size: 22px; font-weight: 600; }
+
+.grafiek { color-scheme: dark; display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 12px; background: var(--chart-surface); color: var(--chart-text); }
+.grafiek :focus-visible { outline-color: #87ceff; }
+.grafiekkop { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.grafiekkop .hint { margin-right: auto; color: var(--chart-text-2); font-size: 13.5px; }
+.grafiekkop .btn.zoom { min-width: 38px; padding: 8px 12px; }
+.grafiekkop h2 { font-size: 17px; }
+.grafiekkop .btn { background: #313941; color: var(--chart-text); box-shadow: none; }
+.plot { position: relative; height: min(52vh, 460px); min-height: 280px; touch-action: pan-y; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.plot text { font-size: 12px; fill: var(--chart-text-2); font-variant-numeric: tabular-nums; }
+.plot text.naam { fill: var(--chart-text); paint-order: stroke; stroke: var(--chart-surface); stroke-width: 4px; }
+.plot text.merk { fill: var(--chart-surface); font-weight: 600; }
+.leeg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--chart-text-2); }
+.aflezing { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; min-height: 22px; padding: 0 8px; color: var(--kruis); font-variant-numeric: tabular-nums; }
+.balans { overflow-x: auto; }
+.balans table { width: 100%; min-width: 400px; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.balans th, .balans td { padding: 5px 8px; text-align: right; white-space: nowrap; }
+.balans.breed table { min-width: 540px; }
+.balans.methuis table { min-width: 620px; }
+/* Vaste breedtes, zodat de kolommen niet verspringen als de cijfers veranderen. */
+.balans thead tr > :nth-child(1) { width: 22%; }
+.balans thead tr > :nth-child(2), .balans thead tr > :nth-child(3) { width: 15%; }
+.balans thead tr > :nth-child(4) { width: 13%; }
+.balans thead tr > :nth-child(5) { width: 19%; }
+.balans thead tr > :nth-child(6) { width: 16%; }
+.balans.methuis thead th { width: 13%; }
+.balans.methuis thead tr > :first-child { width: 19%; }
+.balans.methuis thead tr > :nth-child(6) { width: 16%; }
+.balans th { color: var(--chart-text-2); font-weight: 400; }
+.balans th:first-child { text-align: left; }
+.balans tbody tr:last-child > * { border-top: 1px solid var(--chart-text-2); color: var(--chart-text); font-weight: 600; }
+.balans td:last-child, .balans thead th:last-child { color: var(--chart-text); font-weight: 600; }
+.lijn { display: inline-block; width: 16px; margin-right: 6px; border-top: 2px solid var(--chart-text); vertical-align: 4px; }
+.lijn.streep { border-top-style: dashed; border-color: var(--chart-text-2); }
+.rustig { color: var(--chart-text-2); font-size: 13.5px; }
+.rustig b { color: var(--chart-text); font-weight: 600; }
+.tabel { max-height: min(52vh, 460px); overflow: auto; }
+.tabel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabel th, .tabel td { padding: 5px 10px; border-bottom: 1px solid var(--chart-grid); text-align: right; white-space: nowrap; }
+.tabel thead th { position: sticky; top: 0; background: var(--chart-surface); color: var(--chart-text-2); }
+.tabel th:first-child { text-align: left; }
+.tabel tr.later { color: var(--chart-text-2); }
+
+.verloop { margin: 8px 0 0; padding: 0; list-style: none; }
+.verloop li { padding: 10px 0; border-top: 1px solid var(--line); }
+.einde { background: var(--primary-container); }
+.einde .groot { font-size: 48px; line-height: 1.15; font-weight: 600; }
+.einde dl { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 2px 16px; margin: 8px 0; }
+.einde dd { margin: 0; font-weight: 600; text-align: right; }
+.einde ol { margin: 6px 0 0; padding-left: 20px; }
+
+dialog { width: min(460px, calc(100vw - 32px)); padding: 24px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / .35); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog h2 { margin-bottom: 10px; font-size: 22px; }
+dialog p { margin-bottom: 10px; }
+dialog .acties { justify-content: flex-end; }
+fieldset { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; }
+fieldset label { display: block; padding: 3px 0; }
+fieldset label.kanniet { color: #6a7178; }
+.lijst { display: grid; grid-template-columns: 1fr auto; row-gap: 2px; margin: 8px 0; }
+.lijst dt { padding-right: 16px; }
+.lijst .som { margin-bottom: 6px; border-top: 1px solid var(--line); font-weight: 600; }
+.kaart h3 { font-size: 15px; }
+.lijst dd { margin: 0; font-weight: 600; text-align: right; }
+
+@media (max-width: 560px) {
+  .aflezing { flex-direction: column; align-items: center; padding: 0 3px; }
+  .balans table { font-size: 12px; }
+  .balans th, .balans td { padding: 5px 3px; }
+  .balans tbody th { white-space: normal; }
+  .balans .stip { display: block; margin: 0 0 3px auto; }
+}
+@media (max-width: 860px) {
+  .spel { grid-template-columns: minmax(0, 1fr); }
+  .grafiekkop .hint { visibility: hidden; flex: 1; width: 0; white-space: nowrap; overflow: hidden; }
+  header .les { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="titel"><h1>Geld Expeditie</h1><span class="les" id="les"></span><span class="versie" id="versie"></span></div>
+  <button class="btn" id="nieuw" type="button" hidden>Nieuw spel</button>
+</header>
+<main id="main"></main>
+
+<script>
+'use strict';
+
+/* ---------- Vaste gegevens ---------- */
+
+// Volgorde = volgorde in de grafiek en volgorde waarin een kost wordt betaald.
+const PRODUCTEN = [
+  { key: 'sparen', naam: 'Spaarrekening' },
+  { key: 'kasbon', naam: 'Kasbon' },
+  { key: 'obligatie', naam: 'Obligaties' },
+  { key: 'aandeel', naam: 'Aandelen' },
+];
+const KEYS = PRODUCTEN.map(p => p.key);
+const naamVan = k => k === 'huis' ? 'Huis' : PRODUCTEN.find(p => p.key === k).naam;
+const MAANDEN = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const BEWAARSLEUTEL = 'geldExpeditieLoopbaan';
+
+const perProduct = f => Object.fromEntries(KEYS.map(k => [k, f(k)]));
+const som = o => KEYS.reduce((t, k) => t + o[k], 0);
+const normaal = code => String(code).trim().toUpperCase();
+
+/* ---------- Controle van het lesblok ---------- */
+
+function controleerLessen(lessen) {
+  const fouten = [];
+  const getal = (v, waar, min, max) => {
+    if (typeof v !== 'number' || !Number.isFinite(v)) fouten.push(`${waar} moet een getal zijn`);
+    else if (v < min || v > max) fouten.push(`${waar} moet tussen ${min} en ${max} liggen`);
+  };
+  const producten = (o, waar, min, max, extra = []) => {
+    for (const k in o) {
+      if (![...KEYS, ...extra].includes(k)) fouten.push(`${waar}: "${k}" is geen product (kies uit ${KEYS.join(', ')})`);
+      else getal(o[k], `${waar}, ${k}`, min, max);
+    }
+  };
+  const dubbel = (o, waar) => {
+    const codes = Object.keys(o).map(normaal);
+    codes.forEach((c, i) => { if (codes.indexOf(c) !== i) fouten.push(`${waar}: code ${c} staat er twee keer in`); });
+  };
+  dubbel(lessen, 'Lessen');
+  for (const [code, les] of Object.entries(lessen)) {
+    getal(les.startkapitaal, `${code}: startkapitaal`, 1, 1e9);
+    getal(les.perMaand, `${code}: perMaand`, 0, 1e7);
+    if (les.leeftijd !== undefined) getal(les.leeftijd, `${code}: leeftijd`, 0, 100);
+    getal(les.startjaar, `${code}: startjaar`, 1900, 2200);
+    getal(les.jaren, `${code}: jaren`, 1, 100);
+    for (const veld of ['startjaar', 'jaren']) if (les[veld] % 1) fouten.push(`${code}: ${veld} moet een geheel getal zijn`);
+    for (const k of KEYS) if (les.rente?.[k] === undefined) fouten.push(`${code}: rente voor ${k} ontbreekt`);
+    producten(les.rente, `${code}: rente`, -50, 100);
+    dubbel(les.gebeurtenissen || {}, code);
+    for (const [g, e] of Object.entries(les.gebeurtenissen || {})) {
+      const waar = `${code}, ${g}`;
+      getal(e.jaar, `${waar}: jaar`, les.startjaar + 1, les.startjaar + les.jaren - 1);
+      if (e.jaar % 1) fouten.push(`${waar}: jaar moet een geheel getal zijn`);
+      producten(e.koers, `${waar}: koers`, -100, 1000, ['huis']);
+      producten(e.rente, `${waar}: rente`, -50, 50);
+      if (e.kost !== undefined) getal(e.kost, `${waar}: kost`, 0, 1e9);
+      if (e.perMaand !== undefined) getal(e.perMaand, `${waar}: perMaand`, 0, 1e7);
+      if (e.lening !== undefined) {
+        const l = e.lening || {};
+        getal(l.prijs, `${waar}: prijs`, 1, 1e9);
+        getal(l.rente, `${waar}: rente van de lening`, 0, 30);
+        getal(l.huur, `${waar}: huur`, 0, 1e6);
+        getal(l.waardestijging, `${waar}: waardestijging`, -20, 20);
+        for (const veld of ['aankoopkosten', 'jaarkosten']) if (l[veld] !== undefined) getal(l[veld], `${waar}: ${veld}`, 0, 50);
+        for (const [veld, min, max] of [['looptijden', 1, 40], ['inbreng', 0, 100]]) {
+          if (!Array.isArray(l[veld]) || !l[veld].length) fouten.push(`${waar}: ${veld} moet een lijst zijn, zoals [20, 25]`);
+          else l[veld].forEach(v => getal(v, `${waar}: ${veld}`, min, max));
+        }
+      }
+      for (const k in e) if (!['naam', 'jaar', 'koers', 'rente', 'kost', 'perMaand', 'lening', 'uitleg'].includes(k)) fouten.push(`${waar}: "${k}" ken ik niet`);
+    }
+    if (Object.values(les.gebeurtenissen || {}).filter(e => e.lening).length > 1) fouten.push(`${code}: er kan maar één gebeurtenis met een lening zijn`);
+  }
+  return fouten;
+}
+
+/* ---------- Berekening ---------- */
+
+const zoek = (o, code) => Object.entries(o || {}).find(([k]) => normaal(k) === code)?.[1];
+const gebeurtenisVan = (les, code) => zoek(les.gebeurtenissen, code);
+const maandVan = (les, e) => (e.jaar - les.startjaar) * 12;
+
+/* De maand waarin de leerling nu staat: die van de laatste gebeurtenis, of het einde. */
+function nuMaand(les, spel) {
+  if (spel.klaar) return les.jaren * 12;
+  return Math.max(0, ...spel.gebeurtenissen.map(c => maandVan(les, gebeurtenisVan(les, c))));
+}
+
+/* Vast bedrag per maand waarmee een lening na de looptijd precies afbetaald is. */
+function aflossing(bedrag, rente, jaren) {
+  const i = rente / 1200, n = jaren * 12;
+  return i ? bedrag * i / (1 - Math.pow(1 + i, -n)) : bedrag / n;
+}
+
+/* Kosten van een eigen huis: eenmalig bij de aankoop, en daarna elke maand. */
+const aankoopkosten = l => l.prijs * (l.aankoopkosten ?? 0) / 100;
+const maandkosten = l => l.prijs * (l.jaarkosten ?? 0) / 1200;
+
+/* Speelt het hele spel af. punten[m] is de toestand bij het begin van maand m,
+   na een gebeurtenis en herverdeling in die maand, maar voor de storting.
+   Zonder schokken vallen koersen, rentewijzigingen en kosten weg; loon en huis blijven. */
+function simuleer(les, spel, { schokken = true, zonderHerverdelingOp = null } = {}) {
+  const aantal = les.jaren * 12;
+  const rente = { ...les.rente };
+  let bezit = perProduct(() => 0), maandbedrag = null, inleg = les.startkapitaal, perMaand = les.perMaand;
+  // inleg van het huis = eigen inbreng + kosten + alles wat naar de bank ging
+  const woning = { waarde: 0, schuld: 0, aflossing: 0, inleg: 0, kosten: 0, betaaldeRente: 0, bespaardeHuur: 0 };
+  let lening = null;
+  // Winst blijft staan bij het product dat ze opbracht; herverdelen verplaatst alleen geld.
+  const winsten = perProduct(() => 0);
+  const groei = (k, factor) => { winsten[k] += bezit[k] * (factor - 1); bezit[k] *= factor; };
+  const neem = bedrag => { // verkoopt in de volgorde van PRODUCTEN en geeft terug wat er echt was
+    let rest = bedrag;
+    for (const k of KEYS) {
+      const deel = Math.min(bezit[k], rest);
+      bezit[k] -= deel;
+      rest -= deel;
+    }
+    return bedrag - rest;
+  };
+  const netto = () => som(bezit) + woning.waarde - woning.schuld;
+  const punten = [], effecten = {};
+
+  for (let m = 0; m <= aantal; m++) {
+    for (const code of spel.gebeurtenissen) {
+      const e = gebeurtenisVan(les, code);
+      if (maandVan(les, e) !== m) continue;
+      const voor = netto();
+      if (schokken) {
+        for (const k in e.koers) {
+          if (k === 'huis') woning.waarde *= 1 + e.koers[k] / 100;
+          else groei(k, 1 + e.koers[k] / 100);
+        }
+        for (const k in e.rente) rente[k] += e.rente[k];
+        if (e.kost) inleg -= neem(e.kost);
+      }
+      if (e.perMaand !== undefined) perMaand = e.perMaand;
+      const keuze = e.lening && spel.keuzes?.[code];
+      if (keuze?.koopt) {
+        lening = e.lening;
+        woning.waarde = lening.prijs;
+        woning.kosten = neem(aankoopkosten(lening));
+        const inbreng = neem(lening.prijs * keuze.inbreng / 100);
+        woning.inleg = woning.kosten + inbreng;
+        woning.schuld = lening.prijs - inbreng;
+        woning.aflossing = aflossing(woning.schuld, lening.rente, keuze.looptijd);
+      }
+      effecten[code] = { voor, na: netto() };
+    }
+    const v = spel.verdelingen.find(x => x.maand === m);
+    if (v) {
+      if (v.kapitaal && m !== zonderHerverdelingOp) {
+        const totaal = m === 0 ? les.startkapitaal : som(bezit);
+        bezit = perProduct(k => totaal * v.kapitaal[k] / 100);
+      }
+      maandbedrag = v.maandbedrag || maandbedrag;
+    }
+
+    const leenrente = lening ? woning.schuld * lening.rente / 1200 : 0;
+    const teBetalen = woning.schuld > 0.005 ? Math.min(woning.aflossing, woning.schuld + leenrente) : 0;
+    const budget = perMaand + (lening ? lening.huur : 0); // wie koopt, betaalt geen huur meer
+    const kosten = lening ? maandkosten(lening) : 0;
+    const storting = Math.max(0, budget - teBetalen - kosten);
+    const huis = woning.waarde - woning.schuld;
+    punten.push({ ...bezit, huis, belegd: som(bezit), totaal: netto(), inleg, storting, teBetalen, kosten,
+      winsten: { ...winsten, huis: huis - woning.inleg }, rente: { ...rente }, woning: { ...woning } });
+
+    if (m < aantal) {
+      for (const k of KEYS) bezit[k] += storting * maandbedrag[k] / 100;
+      // Volstaat het maandbudget niet, dan betalen de beleggingen mee; wat dan nog ontbreekt, blijft schuld.
+      const betaald = Math.min(budget, teBetalen + kosten) + neem(Math.max(0, teBetalen + kosten - budget));
+      const aanKosten = Math.min(betaald, kosten);
+      for (const k of KEYS) groei(k, Math.pow(1 + rente[k] / 100, 1 / 12));
+      inleg += budget;
+      if (lening) {
+        woning.schuld = Math.max(0, woning.schuld + leenrente - (betaald - aanKosten));
+        woning.inleg += betaald;
+        woning.kosten += aanKosten;
+        woning.betaaldeRente += leenrente;
+        woning.bespaardeHuur += lening.huur;
+        woning.waarde *= Math.pow(1 + lening.waardestijging / 100, 1 / 12);
+      }
+    }
+  }
+  return { punten, effecten };
+}
+
+/* Gehele percentages die samen precies 100 zijn. */
+function percentages(bezit) {
+  const totaal = som(bezit);
+  if (!(totaal > 0)) return null;
+  const exact = perProduct(k => bezit[k] / totaal * 100);
+  const uit = perProduct(k => Math.floor(exact[k]));
+  const volgorde = [...KEYS].sort((a, b) => (exact[b] - uit[b]) - (exact[a] - uit[a]));
+  for (let i = 0, over = 100 - som(uit); i < over; i++) uit[volgorde[i]]++;
+  return uit;
+}
+
+function grootsteDaling(punten) {
+  let top = 0, daling = 0;
+  for (const p of punten) {
+    top = Math.max(top, p.totaal);
+    if (top > 0) daling = Math.max(daling, 1 - p.totaal / top);
+  }
+  return daling * 100;
+}
+
+/* ---------- Hulpjes ---------- */
+
+function h(tag, props, ...kinderen) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'kleur') el.style.setProperty('--c', `var(--p-${v})`);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...kinderen.flat(Infinity).filter(c => c != null && c !== false));
+  return el;
+}
+function s(tag, attrs, tekst) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (tekst != null) el.textContent = tekst;
+  return el;
+}
+const groepeer = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+function euro(v, plus = false) {
+  const r = Math.round(v) || 0;
+  return (r < 0 ? '-' : plus && r > 0 ? '+' : '') + '€' + groepeer(Math.abs(r));
+}
+const pct = (v, plus = false) => (plus && v > 0 ? '+' : '') + String(+v.toFixed(2)).replace('.', ',') + '%';
+const datum = (les, m) => m >= les.jaren * 12
+  ? 'eind ' + (les.startjaar + les.jaren - 1)
+  : `${MAANDEN[m % 12]} ${les.startjaar + Math.floor(m / 12)}`;
+
+const leeftijdOp = m => les.leeftijd === undefined ? null : les.leeftijd + Math.floor(m / 12);
+function duur(m) {
+  const jaren = Math.floor(m / 12), maanden = m % 12;
+  const delen = [jaren && `${jaren} jaar`, maanden && `${maanden} ${maanden === 1 ? 'maand' : 'maanden'}`].filter(Boolean);
+  return delen.length ? 'na ' + delen.join(' en ') : 'bij de start';
+}
+
+function venster(titel, inhoud, knoppen) {
+  const dlg = h('dialog', { 'aria-label': titel }, h('h2', {}, titel), inhoud,
+    h('div', { class: 'acties' }, knoppen.map(([tekst, actie, vol]) =>
+      h('button', { type: 'button', class: vol ? 'btn vol' : 'btn plat', onclick: () => { dlg.close(); dlg.remove(); actie?.(); } }, tekst))));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal();
+  return dlg;
+}
+
+/* Leest de gevolgen uit het lesblok, zodat de tekst altijd klopt met de berekening. */
+function gevolgen(e, keuze) {
+  const naam = naamVan;
+  const geleend = keuze?.koopt && e.lening.prijs * (1 - keuze.inbreng / 100);
+  return [
+    ...Object.entries(e.koers || {}).map(([k, v]) => `${naam(k)}: waarde ${pct(v, true)}`),
+    ...Object.entries(e.rente || {}).map(([k, v]) => `${naam(k)}: rente ${pct(v, true).replace('%', '')} procentpunt`),
+    ...(e.kost ? [`Kost: ${euro(e.kost)}`] : []),
+    ...(e.perMaand !== undefined ? [`Je kunt voortaan ${euro(e.perMaand)} per maand opzijzetten`] : []),
+    ...(!keuze ? [] : !keuze.koopt ? ['Je blijft huren'] : [
+      `Huis van ${euro(e.lening.prijs)} gekocht`,
+      `Lening van ${euro(geleend)} op ${keuze.looptijd} jaar aan ${pct(e.lening.rente)}`,
+      `Aflossing: ${euro(aflossing(geleend, e.lening.rente, keuze.looptijd))} per maand`,
+      ...(aankoopkosten(e.lening) ? [`Aankoopkosten: ${euro(aankoopkosten(e.lening))}`] : []),
+      ...(maandkosten(e.lening) ? [`Vaste kosten: ${euro(maandkosten(e.lening))} per maand`] : [])]),
+  ];
+}
+
+/* ---------- Bewaren (alleen in deze browser) ---------- */
+
+let les = null, spel = null;
+
+function bewaar() {
+  try { localStorage.setItem(BEWAARSLEUTEL, JSON.stringify(spel)); } catch { /* het spel werkt ook zonder bewaren */ }
+}
+function wis() {
+  try { localStorage.removeItem(BEWAARSLEUTEL); } catch { /* niets te wissen */ }
+}
+function laad() {
+  try {
+    const oud = JSON.parse(localStorage.getItem(BEWAARSLEUTEL));
+    const l = oud && zoek(LESSEN, oud.les);
+    // Past het bewaarde spel niet meer bij het lesblok, dan begint de leerling opnieuw.
+    if (!l || !oud.gebeurtenissen.every(c => gebeurtenisVan(l, c))) return false;
+    for (const c of oud.gebeurtenissen) {
+      const lening = gebeurtenisVan(l, c).lening, k = oud.keuzes[c];
+      if (lening && !(k.koopt === false || (lening.inbreng.includes(k.inbreng) && lening.looptijden.includes(k.looptijd)))) return false;
+    }
+    if (!KEYS.every(k => Number.isFinite(oud.concept.kapitaal[k]) && Number.isFinite(oud.concept.maandbedrag[k]))) return false;
+    if (oud.verdelingen.length) simuleer(l, oud);
+    les = l;
+    spel = oud;
+    return true;
+  } catch { return false; }
+}
+
+/* ---------- Startscherm ---------- */
+
+const main = document.getElementById('main');
+
+function toonStart() {
+  les = spel = null;
+  document.getElementById('les').textContent = '';
+  document.getElementById('nieuw').hidden = true;
+
+  const fouten = typeof LESSEN === 'undefined'
+    ? [lesFout ? `Typfout rond regel ${lesFout.regel}: ${lesFout.tekst}` : 'Het lesblok ontbreekt']
+    : controleerLessen(LESSEN);
+  if (fouten.length) {
+    main.replaceChildren(h('div', { class: 'start' }, h('div', { class: 'kaart', role: 'alert' },
+      h('h2', {}, 'Er zit een fout in het lesblok'),
+      h('p', {}, 'Leerkracht: pas dit aan bovenaan in het HTML-bestand en laad de pagina opnieuw.'),
+      h('ul', {}, fouten.map(f => h('li', {}, f))))));
+    return;
+  }
+
+  const invoer = h('input', { class: 'code', id: 'klascode', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '30', 'aria-describedby': 'startfout' });
+  const fout = h('div', { class: 'fout', id: 'startfout', role: 'alert' });
+  main.replaceChildren(h('div', { class: 'start' }, h('form', {
+    class: 'kaart',
+    onsubmit: e => {
+      e.preventDefault();
+      const code = normaal(invoer.value);
+      if (!zoek(LESSEN, code)) {
+        fout.textContent = code ? 'Deze klascode ken ik niet. Kijk nog eens goed na.' : 'Vul de klascode in.';
+        invoer.focus();
+        return;
+      }
+      les = zoek(LESSEN, code);
+      spel = { les: code, verdelingen: [], gebeurtenissen: [], keuzes: {}, klaar: false, concept: { kapitaal: perProduct(() => 0), maandbedrag: perProduct(() => 0) } };
+      bewaar();
+      toonSpel();
+    },
+  },
+    h('h2', {}, 'Start je expeditie'),
+    h('label', { for: 'klascode' }, 'Geef de klascode van je leerkracht in'),
+    invoer, fout,
+    h('button', { class: 'btn vol', type: 'submit' }, 'Start'),
+    h('p', { class: 'zacht' }, 'Je spel blijft in deze browser. Er wordt niets doorgestuurd.'))));
+  invoer.focus();
+}
+
+document.getElementById('nieuw').addEventListener('click', () =>
+  venster('Nieuw spel beginnen?', h('p', {}, 'Je huidige spel wordt gewist. Dat kun je niet ongedaan maken.'),
+    [['Annuleren'], ['Nieuw spel', () => { wis(); toonStart(); }, true]]));
+
+/* ---------- Spelscherm ---------- */
+
+let ververs = () => {}, grafiek = null;
+
+const volledig = groep => som(spel.concept[groep]) === 100;
+/* Zonder kapitaal of maandbedrag valt er in die groep niets te verdelen. */
+const groepKlaar = (groep, bedrag) => volledig(groep) || bedrag <= 0;
+const heeftHuis = () => Object.values(spel.keuzes).some(k => k.koopt);
+
+function toonSpel() {
+  document.getElementById('les').textContent = les.naam || spel.les;
+  document.getElementById('nieuw').hidden = false;
+  grafiek?.stop();
+  grafiek = new Grafiek();
+
+  const nu = nuMaand(les, spel);
+  const begonnen = spel.verdelingen.length > 0;
+  // Toestand op dit moment zonder een herverdeling die de leerling nu aan het maken is.
+  const voor = begonnen && nu > 0 ? simuleer(les, spel, { zonderHerverdelingOp: nu }) : null;
+  const totaalNu = voor ? voor.punten[nu].belegd : les.startkapitaal;
+  const stortingNu = voor ? voor.punten[nu].storting : les.perMaand;
+  const renteNu = voor ? voor.punten[nu].rente : les.rente;
+  const bedragen = { kapitaal: totaalNu, maandbedrag: stortingNu };
+  const verversers = [];
+
+  function leggVast() {
+    let v = spel.verdelingen.find(x => x.maand === nu);
+    if (nu === 0) {
+      if (!groepKlaar('kapitaal', totaalNu) || !groepKlaar('maandbedrag', stortingNu)) return;
+      spel.verdelingen = [{ maand: 0, kapitaal: { ...spel.concept.kapitaal }, maandbedrag: { ...spel.concept[volledig('maandbedrag') ? 'maandbedrag' : 'kapitaal'] } }];
+      return;
+    }
+    if (!v) spel.verdelingen.push(v = { maand: nu });
+    if (spel.herverdeeld && volledig('kapitaal')) v.kapitaal = { ...spel.concept.kapitaal };
+    if (!spel.herverdeeld) delete v.kapitaal;
+    if (volledig('maandbedrag')) v.maandbedrag = { ...spel.concept.maandbedrag };
+  }
+  function gewijzigd() {
+    leggVast();
+    bewaar();
+    ververs();
+  }
+
+  function groep(key, titel, knop) {
+    const concept = spel.concept[key], bedrag = bedragen[key];
+    const rest = h('div', { class: 'rest', role: 'status' });
+    const rijen = PRODUCTEN.map(p => {
+      const id = `${key}-${p.key}`;
+      const uit = h('output', { for: id });
+      const schuif = h('input', { type: 'range', id, min: '0', max: '100', step: '1', oninput: () => {
+        const anderen = som(concept) - concept[p.key];
+        concept[p.key] = Math.min(Number(schuif.value), 100 - anderen);
+        if (key === 'kapitaal' && nu > 0) spel.herverdeeld = true;
+        gewijzigd();
+      } });
+      verversers.push(() => {
+        schuif.value = concept[p.key];
+        // Zonder herverdeling tonen we wat er echt op staat, niet het afgeronde percentage.
+        const echt = key === 'kapitaal' && voor && !spel.herverdeeld ? voor.punten[nu][p.key] : bedrag * concept[p.key] / 100;
+        const tekst = `${concept[p.key]}% · ${euro(echt)}`;
+        uit.textContent = tekst;
+        schuif.setAttribute('aria-valuetext', tekst);
+      });
+      return h('div', { class: 'rij', kleur: p.key },
+        h('label', { for: id }, h('span', { class: 'stip' }), p.naam, ' ', h('small', {}, `${pct(renteNu[p.key])} per jaar`)), uit, schuif);
+    });
+    verversers.push(() => {
+      const over = 100 - som(concept);
+      rest.className = over ? 'rest' : 'rest ok';
+      rest.textContent = over ? `Nog te verdelen: ${over}% · ${euro(bedrag * over / 100)}` : 'Alles is verdeeld';
+    });
+    return [h('div', { class: 'groepkop' }, h('h3', {}, titel), knop), rijen, rest];
+  }
+
+  const kopieer = h('button', { type: 'button', class: 'btn plat', onclick: () => {
+    Object.assign(spel.concept.maandbedrag, spel.concept.kapitaal);
+    gewijzigd();
+  } }, 'Neem kapitaal over');
+  const herstel = h('button', { type: 'button', class: 'btn plat', onclick: () => {
+    Object.assign(spel.concept.kapitaal, percentages(voor.punten[nu]));
+    spel.herverdeeld = false;
+    gewijzigd();
+  } }, 'Niet herverdelen');
+  verversers.push(() => {
+    kopieer.disabled = !volledig('kapitaal');
+    herstel.hidden = !spel.herverdeeld;
+  });
+
+  const verdeelkaart = h('section', { class: 'kaart' },
+    h('h2', {}, nu ? `Herverdeel in ${datum(les, nu)}` : 'Verdeel je geld'),
+    h('p', { class: 'zacht' }, nu ? 'Je mag je geld nu anders verdelen, maar het hoeft niet.' : 'Is alles vol? Maak dan eerst een ander product kleiner.'),
+    totaalNu > 0 && groep('kapitaal', nu ? `${heeftHuis() ? 'Beleggingen' : 'Kapitaal'}: ${euro(totaalNu)}` : `Startkapitaal: ${euro(totaalNu)}`, nu > 0 && herstel),
+    stortingNu > 0 && groep('maandbedrag', `Elke maand: ${euro(stortingNu)}`, totaalNu > 0 && kopieer));
+
+  /* Gebeurteniscode en einde */
+  const code = h('input', { class: 'code', id: 'gcode', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', maxlength: '30', 'aria-describedby': 'gfout' });
+  const fout = h('div', { class: 'fout', id: 'gfout', role: 'alert' });
+  const klaarOmTeSpelen = () => {
+    const ok = groepKlaar('kapitaal', totaalNu) && groepKlaar('maandbedrag', stortingNu);
+    if (!ok) fout.textContent = 'Verdeel eerst al je geld.';
+    return ok;
+  };
+  const speelkaart = h('section', { class: 'kaart' },
+    h('h2', {}, 'Code van de leerkracht'),
+    h('form', { class: 'codeform', onsubmit: e => {
+      e.preventDefault();
+      fout.textContent = '';
+      if (!klaarOmTeSpelen()) return;
+      activeer(normaal(code.value), fout);
+    } }, code, h('button', { class: 'btn vol', type: 'submit' }, 'Activeer')),
+    fout,
+    h('button', { type: 'button', class: 'btn', onclick: () => {
+      fout.textContent = '';
+      if (!klaarOmTeSpelen()) return;
+      venster('Naar het einde spelen?', h('p', {}, `Je springt naar eind ${les.startjaar + les.jaren - 1}. Daarna kun je niets meer aanpassen en geen codes meer ingeven.`),
+        [['Annuleren'], ['Speel tot het einde', () => { spel.klaar = true; bewaar(); toonSpel(); scrollTo(0, 0); }, true]]);
+    } }, 'Speel tot het einde'));
+  code.setAttribute('aria-label', 'Code van de leerkracht');
+
+  /* Tegels */
+  const tegel = label => { const b = h('b', {}); return { b, el: h('div', { class: 'kaart tegel' }, h('span', { class: 'zacht' }, label), b) }; };
+  const tNu = tegel(les.leeftijd === undefined ? 'Je bent nu in' : `Je bent nu ${leeftijdOp(nu)} jaar, in`), tVermogen = tegel(heeftHuis() ? 'Nettovermogen nu' : 'Vermogen nu'), tInleg = tegel('Netto inleg tot nu'), tEinde = tegel(`Verwacht eind ${les.startjaar + les.jaren - 1}`);
+
+  const huislijst = h('dl', { class: 'lijst' }), huisrekening = h('dl', { class: 'lijst' });
+  const huiskaart = h('section', { class: 'kaart' }, h('h2', {}, `Je huis ${nu < les.jaren * 12 ? 'in ' : ''}${datum(les, nu)}`), huislijst, h('h3', {}, 'Afrekening tot nu'), huisrekening);
+  const eindkaart = h('section', { class: 'kaart einde' });
+  const verloop = h('ol', { class: 'verloop' });
+  const verloopkaart = h('section', { class: 'kaart' }, h('h2', {}, 'Wat er gebeurde'), verloop);
+
+  ververs = () => {
+    verversers.forEach(f => f());
+    const sim = spel.verdelingen.length ? simuleer(les, spel) : null;
+    const rustig = sim && spel.gebeurtenissen.some(c => { const e = gebeurtenisVan(les, c); return e.koers || e.rente || e.kost; }) ? simuleer(les, spel, { schokken: false }) : null;
+    grafiek.toon(sim, rustig, nu);
+    const laatste = sim?.punten.at(-1);
+    tNu.b.textContent = datum(les, nu);
+    tVermogen.b.textContent = euro(sim ? sim.punten[nu].totaal : les.startkapitaal);
+    tInleg.b.textContent = euro(sim ? sim.punten[nu].inleg : les.startkapitaal);
+    tEinde.b.textContent = laatste ? euro(laatste.totaal) : '…';
+
+    huiskaart.hidden = !heeftHuis();
+    if (sim && heeftHuis()) {
+      const { woning, teBetalen, kosten, winsten } = sim.punten[nu];
+      const prijs = Object.entries(spel.keuzes).map(([c, k]) => k.koopt && gebeurtenisVan(les, c).lening.prijs).find(Boolean);
+      const regel = ([k, v, som]) => [h('dt', { class: som && 'som' }, k), h('dd', { class: som && 'som' }, v)];
+      huislijst.replaceChildren(...[
+        ['Waarde van het huis', euro(woning.waarde)],
+        ['Openstaande schuld', euro(woning.schuld)],
+        ['Aflossing per maand', euro(teBetalen)],
+        ['Onderhoud, verzekering en belasting per maand', euro(kosten)],
+      ].flatMap(regel));
+      huisrekening.replaceChildren(...[
+        ['Waardestijging', euro(woning.waarde - prijs, true)],
+        ['Betaalde rente', euro(-woning.betaaldeRente)],
+        ['Aankoopkosten en vaste kosten', euro(-woning.kosten)],
+        ['Winst of verlies op het huis', euro(winsten.huis, true), true],
+        ['Huur die je niet betaalde', euro(woning.bespaardeHuur, true)],
+        ['Samen met de bespaarde huur', euro(winsten.huis + woning.bespaardeHuur, true), true],
+      ].flatMap(regel));
+    }
+
+    verloopkaart.hidden = !spel.gebeurtenissen.length;
+    if (sim) {
+      verloop.replaceChildren(...spel.gebeurtenissen.map(c => {
+        const e = gebeurtenisVan(les, c);
+        return h('li', {}, h('b', {}, `${e.jaar}: ${e.naam || c}`), h('div', {}, gevolgen(e, spel.keuzes[c]).join(' · ')), h('div', { class: 'zacht' }, effectTekst(sim.effecten[c])));
+      }));
+    }
+    if (spel.klaar) {
+      const regels = [
+        ...(heeftHuis() ? [['Beleggingen', euro(laatste.belegd)], ['Huis min schuld', euro(laatste.huis)]] : []),
+        ['Netto inleg', euro(laatste.inleg)],
+        [laatste.totaal >= laatste.inleg ? 'Winst' : 'Verlies', euro(laatste.totaal - laatste.inleg, true)],
+        ['Grootste daling onderweg', pct(+grootsteDaling(sim.punten).toFixed(1))],
+        ...(rustig ? [['Zonder schokken had je', euro(rustig.punten.at(-1).totaal)]] : []),
+      ];
+      eindkaart.replaceChildren(h('h2', {}, `Je eindbedrag, eind ${les.startjaar + les.jaren - 1}`),
+        h('div', { class: 'groot' }, euro(laatste.totaal)),
+        h('dl', {}, regels.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+        ...(les.vragen?.length ? [h('h3', {}, 'Bespreek in de klas'), h('ol', {}, les.vragen.map(v => h('li', {}, v)))] : []));
+    }
+  };
+
+  main.replaceChildren(h('div', { class: 'spel' },
+    h('div', { class: 'kolom' }, spel.klaar ? eindkaart : [verdeelkaart, speelkaart]),
+    h('div', { class: 'kolom' },
+      !spel.klaar && h('div', { class: 'tegels' }, tNu.el, tVermogen.el, tInleg.el, tEinde.el),
+      grafiek.root, huiskaart, verloopkaart)));
+  ververs();
+}
+
+/* Winst is alles boven de netto inleg: rente en koerswinst samen. */
+const winst = p => p.totaal - p.inleg;
+
+function effectTekst({ voor, na }) {
+  const verschil = voor > 0 ? ` (${pct(+((na / voor - 1) * 100).toFixed(1), true)})` : '';
+  return Math.round(voor) === Math.round(na)
+    ? `Je vermogen bleef gelijk: ${euro(na)}`
+    : `Je vermogen ging van ${euro(voor)} naar ${euro(na)}${verschil}`;
+}
+
+function activeer(code, fout) {
+  const e = gebeurtenisVan(les, code);
+  if (!code) { fout.textContent = 'Vul een code in.'; return; }
+  if (!e) { fout.textContent = 'Deze code ken ik niet.'; return; }
+  if (spel.gebeurtenissen.includes(code)) { fout.textContent = 'Deze code heb je al gebruikt.'; return; }
+  const nu = nuMaand(les, spel);
+  if (maandVan(les, e) < nu) { fout.textContent = `Deze gebeurtenis speelt in ${e.jaar}, maar jij bent al in ${datum(les, nu)}.`; return; }
+
+  if (e.lening) kiesLening(code, e, keuze => { spel.keuzes[code] = keuze; voerUit(code, e, nu); });
+  else voerUit(code, e, nu);
+}
+
+/* De code telt pas als de leerling gekozen heeft; sluiten met Escape verandert niets. */
+function kiesLening(code, e, kies) {
+  const l = e.lening, m = maandVan(les, e);
+  const nu = simuleer(les, { ...spel, gebeurtenissen: [...spel.gebeurtenissen, code] }).punten[m];
+  const budget = nu.storting + l.huur;
+  const keuze = { koopt: true, inbreng: null, looptijd: null };
+  const last = (inbreng, looptijd) => aflossing(l.prijs * (1 - inbreng / 100), l.rente, looptijd);
+  const eenmalig = aankoopkosten(l), vast = maandkosten(l);
+  const genoeg = inbreng => l.prijs * inbreng / 100 + eenmalig <= nu.belegd;
+  const past = (inbreng, looptijd) => genoeg(inbreng) && last(inbreng, looptijd) + vast <= budget;
+  for (const i of l.inbreng) for (const j of l.looptijden) if (past(i, j)) Object.assign(keuze, { inbreng: i, looptijd: j });
+  keuze.inbreng ??= l.inbreng[0];
+  keuze.looptijd ??= l.looptijden.at(-1);
+
+  const overzicht = h('dl', { class: 'lijst' }), melding = h('p', { class: 'fout', role: 'status' });
+  const groep = (veld, titel, opties) => h('fieldset', {}, h('legend', {}, titel), opties.map(([v, tekst, kan]) =>
+    h('label', { class: kan ? null : 'kanniet' }, h('input', { type: 'radio', name: veld, value: v, checked: keuze[veld] === v, disabled: !kan,
+      onchange: () => { keuze[veld] = v; toon(); } }), ' ', tekst)));
+  const dlg = venster(`${e.jaar}: ${e.naam || code}`, h('div', {},
+    e.uitleg && h('p', {}, e.uitleg),
+    h('p', {}, `Het huis kost `, h('b', {}, euro(l.prijs)), `. Je hebt ${euro(nu.belegd)} belegd. Nu betaal je ${euro(l.huur)} huur en zet je ${euro(nu.storting)} per maand opzij.`),
+    eenmalig > 0 && h('p', {}, 'Je betaalt ook eenmalig ', h('b', {}, euro(eenmalig)), ' aankoopkosten, zoals notaris en registratie. Dat geld komt niet terug.'),
+    groep('inbreng', 'Eigen inbreng (uit je beleggingen)', l.inbreng.map(v => {
+      const bedrag = l.prijs * v / 100, kan = genoeg(v);
+      return [v, `${v}% = ${euro(bedrag)}${kan ? '' : eenmalig ? ' (met de kosten erbij heb je te weinig)' : ' (zoveel heb je niet)'}`, kan];
+    })),
+    groep('looptijd', `Looptijd van de lening (vaste rente ${pct(l.rente)})`, l.looptijden.map(v => [v, `${v} jaar`, true])),
+    overzicht, melding),
+  [['Blijf huren', () => kies({ koopt: false })], ['Koop het huis', () => kies(keuze), true]]);
+  const koop = dlg.querySelector('.btn.vol');
+  function toon() {
+    const geleend = l.prijs * (1 - keuze.inbreng / 100), maand = last(keuze.inbreng, keuze.looptijd);
+    overzicht.replaceChildren(...[
+      ['Je leent', geleend], ['Aflossing per maand', maand], ['Totale rente over de hele looptijd', maand * keuze.looptijd * 12 - geleend],
+      ...(vast ? [['Onderhoud, verzekering en belasting per maand', vast]] : []),
+      ['Nog opzij te zetten per maand', budget - maand - vast],
+    ].flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, euro(v))]));
+    koop.disabled = !past(keuze.inbreng, keuze.looptijd);
+    melding.textContent = !genoeg(keuze.inbreng) ? 'Je hebt niet genoeg geld voor de inbreng en de kosten.'
+      : koop.disabled ? 'Dit is te duur voor je maandbudget. Kies een langere looptijd of meer inbreng.' : '';
+  }
+  toon();
+}
+
+function voerUit(code, e, nu) {
+  spel.gebeurtenissen.push(code);
+  const nieuw = nuMaand(les, spel);
+  const sim = simuleer(les, spel);
+  // De schuiven tonen wat de leerling nu echt bezit; zonder ingreep verandert er niets.
+  Object.assign(spel.concept.kapitaal, percentages(sim.punten[nieuw]) || perProduct(() => 0));
+  spel.herverdeeld = nieuw === nu && !!spel.verdelingen.find(v => v.maand === nu)?.kapitaal;
+  bewaar();
+  toonSpel();
+  scrollTo(0, 0);
+  venster(`${e.jaar}: ${e.naam || code}`, h('div', {},
+    e.uitleg && h('p', {}, e.uitleg),
+    h('p', {}, h('b', {}, gevolgen(e, spel.keuzes[code]).join(' · '))),
+    h('p', {}, effectTekst(sim.effecten[code]) + '.')), [['Verder', null, true]]);
+}
+
+/* ---------- Grafiek ---------- */
+
+class Grafiek {
+  constructor() {
+    this.lees = null; // maand die wordt afgelezen; null = nu
+    this.alsTabel = false;
+    this.zoom = 1; // 1 = de hele periode
+    this.van = 0;  // eerste maand in beeld
+    this.metHuis = heeftHuis();
+    this.lagen = this.metHuis ? [...KEYS, 'huis'] : KEYS;
+    const KOLOMMEN = this.kolommen = [...this.lagen].reverse(); // zelfde volgorde als de lagen, van boven naar onder
+    this.knop = h('button', { type: 'button', class: 'btn', 'aria-pressed': 'false', onclick: () => { this.alsTabel = !this.alsTabel; this.teken(); } }, 'Tabel');
+    this.plot = h('div', { class: 'plot', tabindex: '0', role: 'group', 'aria-label': 'Je vermogen in de tijd. Gebruik de pijltoetsen links en rechts om elke maand af te lezen, en plus, min en nul om te zoomen.' });
+    this.tabel = h('div', { class: 'tabel', tabindex: '0', role: 'region', 'aria-label': 'Waarden aan het einde van elk jaar', hidden: true });
+    this.aflezing = h('div', { class: 'aflezing', role: 'status' });
+    this.cellen = {};
+    const rij = (key, naam, teken) => {
+      this.cellen[key] = Object.fromEntries([...KOLOMMEN, 'totaal'].map(k => [k, h('td', {})]));
+      return h('tr', {}, h('th', { scope: 'row' }, teken, naam), Object.values(this.cellen[key]));
+    };
+    this.balans = h('div', { class: this.metHuis ? 'balans methuis' : 'balans', tabindex: '0', role: 'region', 'aria-label': 'Inleg, winst en totaal per product' }, h('table', {},
+      h('thead', {}, h('tr', {}, h('td', {}),
+        KOLOMMEN.map(k => h('th', { scope: 'col', kleur: k }, h('span', { class: 'stip' }), naamVan(k))),
+        h('th', { scope: 'col' }, 'Totaal'))),
+      h('tbody', {}, rij('inleg', 'Netto inleg', h('span', { class: 'lijn' })), rij('winst', 'Winst of verlies'), rij('totaal', 'Totaal'))));
+    this.rustigWaarde = h('b', {});
+    this.rustigItem = h('div', { class: 'rustig' }, h('span', { class: 'lijn streep' }), 'Totaal zonder schokken: ', this.rustigWaarde);
+    const zoomknop = (tekst, label, actie, klasse) => h('button', { type: 'button', class: 'btn ' + klasse, title: label, 'aria-label': label, onclick: actie }, tekst);
+    this.zoomIn = zoomknop('+', 'Inzoomen', () => this.zoomNaar(this.zoom * 1.5), 'zoom');
+    this.zoomUit = zoomknop('−', 'Uitzoomen', () => this.zoomNaar(this.zoom / 1.5), 'zoom');
+    this.zoomWeg = zoomknop('Alles tonen', 'De hele grafiek tonen', () => this.zoomNaar(1), '');
+    this.hint = h('span', { class: 'hint' }, 'Scroll om in te zoomen');
+    this.root = h('section', { class: 'grafiek' },
+      h('div', { class: 'grafiekkop' }, h('h2', {}, 'Je vermogen'), this.hint, this.zoomWeg, this.zoomUit, this.zoomIn, this.knop),
+      this.plot, this.tabel, this.aflezing,
+      this.balans, this.rustigItem);
+
+    const wijs = e => {
+      if (!this.geo) return;
+      const { links, rechts, kx } = this.geo;
+      const x = Math.max(links, Math.min(rechts, e.clientX - this.plot.getBoundingClientRect().left));
+      this.leesAf(Math.round(this.van + (x - links) / kx));
+    };
+    this.plot.addEventListener('wheel', e => {
+      e.preventDefault(); // boven de grafiek zoomt het wiel altijd en scrolt de pagina nooit
+      if (!this.geo || !e.deltaY) return;
+      wijs(e);
+      this.zoomNaar(this.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 16 : 1) * .002));
+    }, { passive: false });
+    this.plot.addEventListener('pointermove', wijs);
+    this.plot.addEventListener('pointerdown', wijs);
+    const weg = () => { this.lees = null; this.cursor?.replaceChildren(); this.toonWaarden(); };
+    this.plot.addEventListener('pointerleave', weg);
+    this.plot.addEventListener('blur', weg);
+    this.plot.addEventListener('keydown', e => {
+      if (!this.geo) return;
+      const zoom = { '+': this.zoom * 1.5, '=': this.zoom * 1.5, '-': this.zoom / 1.5, 0: 1 }[e.key];
+      if (zoom && !e.ctrlKey && !e.metaKey) { e.preventDefault(); this.zoomNaar(zoom); return; }
+      const m = this.lees ?? this.nu;
+      const naar = { ArrowLeft: m - 1, ArrowRight: m + 1, PageUp: m - 12, PageDown: m + 12, Home: 0, End: this.sim.punten.length - 1 }[e.key];
+      if (naar == null) return;
+      e.preventDefault();
+      this.leesAf(naar);
+    });
+    this.waarnemer = new ResizeObserver(() => this.teken());
+    this.waarnemer.observe(this.plot);
+  }
+  stop() { this.waarnemer.disconnect(); }
+
+  /* Zoomt de tijd in; de euro-as past zich aan wat in beeld is aan. De afgelezen maand
+     blijft op haar plaats, en zonder muis komt de laatste gebeurtenis in het midden. */
+  zoomNaar(zoom) {
+    const aantal = this.sim.punten.length - 1, oud = aantal / this.zoom;
+    const maand = this.lees ?? this.nu, plaats = this.lees == null ? .5 : (maand - this.van) / oud;
+    this.zoom = zoom < 1.01 ? 1 : Math.min(zoom, Math.max(1, aantal / 36)); // minstens drie jaar in beeld
+    this.van = maand - plaats * aantal / this.zoom;
+    this.teken();
+  }
+
+  toon(sim, rustig, nu) {
+    Object.assign(this, { sim, rustig, nu });
+    this.teken();
+  }
+
+  teken() {
+    this.geo = this.cursor = null;
+    this.knop.textContent = this.alsTabel ? 'Grafiek' : 'Tabel';
+    this.knop.setAttribute('aria-pressed', String(this.alsTabel));
+    this.knop.disabled = !this.sim;
+    for (const el of [this.zoomIn, this.zoomUit]) el.hidden = this.alsTabel || !this.sim;
+    this.zoomWeg.hidden = this.alsTabel || this.zoom === 1;
+    this.zoomUit.disabled = this.zoom === 1;
+    this.hint.textContent = this.alsTabel || !this.sim || this.zoom > 1 ? '' : 'Scroll om in te zoomen';
+    this.plot.hidden = this.alsTabel;
+    this.tabel.hidden = !this.alsTabel;
+    this.rustigItem.hidden = !this.rustig;
+    if (!this.sim) this.plot.replaceChildren(h('div', { class: 'leeg' }, 'Verdeel je startkapitaal en je maandbedrag. Daarna zie je hier hoe je vermogen kan groeien.'));
+    else if (this.alsTabel) this.tekenTabel();
+    else if (this.plot.clientWidth > 120) this.tekenPlot(this.plot.clientWidth, this.plot.clientHeight);
+    this.toonWaarden();
+  }
+
+  tekenTabel() {
+    const rijen = [];
+    for (let m = 12; m < this.sim.punten.length; m += 12) {
+      const p = this.sim.punten[m];
+      rijen.push(h('tr', { class: m > this.nu ? 'later' : null },
+        h('th', { scope: 'row' }, `Eind ${les.startjaar + m / 12 - 1}${m > this.nu ? ' (verwacht)' : ''}`),
+        [...KEYS.map(k => p[k]), ...(this.metHuis ? [p.woning.waarde, -p.woning.schuld] : []), p.totaal, p.inleg, winst(p), ...(this.rustig ? [this.rustig.punten[m].totaal] : [])].map(v => h('td', {}, euro(v)))));
+    }
+    this.tabel.replaceChildren(h('table', {},
+      h('thead', {}, h('tr', {}, ['Jaar', ...PRODUCTEN.map(p => p.naam), ...(this.metHuis ? ['Waarde huis', 'Schuld'] : []), 'Totaal', 'Netto inleg', 'Winst of verlies', ...(this.rustig ? ['Zonder schokken'] : [])].map(t => h('th', { scope: 'col' }, t)))),
+      h('tbody', {}, rijen)));
+  }
+
+  tekenPlot(B, H) {
+    const { punten } = this.sim, aantal = punten.length - 1;
+    const rechts = B - 14, boven = 8, onder = H - (les.leeftijd === undefined ? 26 : 42);
+    const breedte = aantal / this.zoom;
+    this.van = Math.max(0, Math.min(aantal - breedte, this.van));
+    const van = this.van, tot = van + breedte;
+    const inBeeld = lijst => lijst.slice(Math.floor(van), Math.ceil(tot) + 1);
+    const hoogste = Math.max(1, ...inBeeld(punten).map(p => Math.max(p.totaal, p.inleg)), ...(this.rustig ? inBeeld(this.rustig.punten).map(p => p.totaal) : [])) * 1.1;
+    const ruw = hoogste / 5, macht = 10 ** Math.floor(Math.log10(ruw));
+    const stap = [1, 2, 2.5, 5, 10].find(f => f * macht >= ruw) * macht;
+    const top = Math.ceil(hoogste / stap) * stap; // de as begint altijd bij €0, zodat dalingen in verhouding blijven
+    const links = Math.max(66, euro(top).length * 7 + 12); // grote bedragen vragen een bredere as
+    const kx = (rechts - links) / breedte, ky = (onder - boven) / top;
+    const px = m => links + (m - van) * kx, py = v => onder - v * ky;
+    this.geo = { links, rechts, kx, px, py, boven, onder, van, tot };
+
+    const svg = s('svg', { 'aria-hidden': 'true' });
+    const raster = s('g', { stroke: 'var(--chart-grid)', 'stroke-width': 1 });
+    const tekst = s('g', {});
+    for (let v = 0; v <= top + stap / 2; v += stap) {
+      raster.append(s('line', { x1: links, x2: rechts, y1: py(v), y2: py(v) }));
+      tekst.append(s('text', { x: links - 8, y: py(v) + 4, 'text-anchor': 'end' }, euro(v)));
+    }
+    const elke = [1, 2, 5, 10, 20].find(k => kx * 12 * k >= 44) || 20;
+    for (let j = Math.ceil(van / 12 / elke) * elke; j < les.jaren && j * 12 <= tot; j += elke) tekst.append(s('text', { x: px(j * 12), y: onder + 18, 'text-anchor': 'middle' }, les.startjaar + j),
+      ...(les.leeftijd === undefined ? [] : [s('text', { x: px(j * 12), y: onder + 34, 'text-anchor': 'middle' }, `${les.leeftijd + j} j.`)]));
+    // Ingezoomd lopen de lijnen buiten het vak; daar worden ze afgeknipt.
+    const knip = s('clipPath', { id: 'vak' });
+    knip.append(s('rect', { x: links - 2, y: boven - 2, width: rechts - links + 6, height: onder - boven + 3 }));
+    const lijnen = s('g', { 'clip-path': 'url(#vak)' });
+    svg.append(knip, raster, tekst, lijnen);
+
+    const pad = f => punten.map((p, m) => `${m ? 'L' : 'M'}${px(m).toFixed(1)} ${py(f(p, m)).toFixed(1)}`).join('');
+    this.lagen.forEach((k, i) => { // k is nooit negatief, behalve een huis dat minder waard is dan de schuld
+      const onderkant = p => this.lagen.slice(0, i).reduce((t, q) => t + p[q], 0);
+      if (!punten.some(p => p[k] > 0)) return;
+      const boog = pad(p => onderkant(p) + p[k]);
+      const terug = punten.map((p, m) => `L${px(m).toFixed(1)} ${py(onderkant(p)).toFixed(1)}`).reverse().join('');
+      lijnen.append(s('path', { d: `${boog}${terug}Z`, fill: `var(--p-${k})`, 'fill-opacity': .3 }),
+        s('path', { d: boog, fill: 'none', stroke: `var(--p-${k})`, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    });
+    // Alles na "nu" is nog maar een verwachting en staat daarom gedempt.
+    if (this.nu < tot) {
+      const begin = Math.max(links, px(this.nu));
+      lijnen.append(s('rect', { x: begin, y: boven, width: rechts - begin + 2, height: onder - boven - 1, fill: 'var(--chart-surface)', 'fill-opacity': .5 }),
+        s('text', { class: 'naam', x: rechts - 4, y: boven + 14, 'text-anchor': 'end' }, 'Verwachting'));
+    }
+    lijnen.append(s('path', { d: pad(p => p.inleg), fill: 'none', stroke: 'var(--chart-text)', 'stroke-width': 1.5 }));
+    if (this.rustig) lijnen.append(s('path', { d: pad((_, m) => this.rustig.punten[m].totaal), fill: 'none', stroke: 'var(--chart-text-2)', 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }));
+
+    spel.gebeurtenissen.forEach((c, i) => {
+      const e = gebeurtenisVan(les, c), x = px(maandVan(les, e));
+      if (x < links - 1 || x > rechts + 1) return;
+      const om = x > links + (rechts - links) * .7;
+      svg.append(s('line', { x1: x, x2: x, y1: boven, y2: onder, stroke: 'var(--chart-text-2)', 'stroke-width': 1 }),
+        s('text', { class: 'naam', x: x + (om ? -6 : 6), y: boven + 32 + (i % 5) * 18, 'text-anchor': om ? 'end' : 'start' }, e.naam || c));
+    });
+    this.cursor = s('g', {});
+    svg.append(this.cursor);
+    this.plot.replaceChildren(svg);
+    if (this.lees != null) this.leesAf(this.lees);
+  }
+
+  /* Het kruis ligt op de curve: verticaal de maand, horizontaal het totale vermogen. */
+  leesAf(m) {
+    this.lees = Math.max(0, Math.min(this.sim.punten.length - 1, m));
+    if (this.lees < this.geo.van - .5 || this.lees > this.geo.tot + .5) { // met het toetsenbord buiten beeld: schuif mee
+      this.van = this.lees - (this.geo.tot - this.geo.van) / 2;
+      this.teken();
+      return;
+    }
+    const { links, rechts, px, py, boven, onder } = this.geo, p = this.sim.punten[this.lees];
+    const x = px(this.lees), y = py(p.totaal);
+    this.cursor.replaceChildren(s('line', { x1: x, x2: x, y1: boven, y2: onder, stroke: 'var(--kruis)', 'stroke-width': 1.5 }));
+    this.cursor.append(s('line', { x1: links, x2: rechts, y1: y, y2: y, stroke: 'var(--kruis)', 'stroke-width': 1.5 }),
+      s('rect', { x: 0, y: y - 10, width: links - 3, height: 20, rx: 4, fill: 'var(--kruis)' }),
+      s('text', { class: 'merk', x: links - 8, y: y + 4, 'text-anchor': 'end' }, euro(p.totaal)));
+    let hoogte = 0;
+    for (const k of this.lagen) {
+      if (!p[k]) continue;
+      hoogte += p[k];
+      this.cursor.append(s('circle', { cx: x, cy: py(hoogte), r: 4, fill: `var(--p-${k})`, stroke: 'var(--chart-surface)', 'stroke-width': 2 }));
+    }
+    this.toonWaarden();
+  }
+
+  toonWaarden() {
+    const m = this.lees ?? this.nu, p = this.sim?.punten[m];
+    for (const k of [...this.kolommen, 'totaal']) {
+      const totaal = Math.round(p?.[k]), inleg = Math.round(k === 'totaal' ? p?.inleg : p?.[k] - p?.winsten[k]);
+      // Winst als verschil van de afgeronde bedragen, zodat elke kolom precies klopt.
+      const waarden = { inleg: euro(inleg), winst: euro(totaal - inleg, true), totaal: euro(totaal) };
+      for (const rij in waarden) this.cellen[rij][k].textContent = p ? waarden[rij] : '…';
+    }
+    this.balans.classList.toggle('breed', !!this.sim && this.sim.punten.some(q => q.totaal >= 1e6));
+    this.rustigWaarde.textContent = this.rustig ? euro(this.rustig.punten[m].totaal) : '';
+    this.aflezing.replaceChildren(...(p ? [h('span', {}, `${datum(les, m)}, ${duur(m)}${les.leeftijd === undefined ? '' : ` (${leeftijdOp(m)} jaar oud)`}`), ' ', h('b', {}, `${m > this.nu ? 'Verwacht totaal' : 'Totaal'}: ${euro(p.totaal)}`)] : []));
+  }
+}
+
+/* ---------- Start ---------- */
+
+if (typeof VERSIE !== 'undefined') document.getElementById('versie').textContent = `versie ${VERSIE}`;
+
+if (typeof LESSEN !== 'undefined' && !controleerLessen(LESSEN).length && laad()) toonSpel();
+else toonStart();
+</script>
+</body>
+</html>

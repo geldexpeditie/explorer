@@ -60,6 +60,38 @@ const LESSEN = {
       'Is het hoogste eindbedrag ook de beste strategie? Waarom wel of niet?',
     ],
   },
+
+  'ECO80': {
+    naam: 'Economie: 80 jaar',
+    startkapitaal: 10000,
+    perMaand: 200,
+    startjaar: 2027,
+    jaren: 80,
+    rente: { sparen: 1.5, kasbon: 2.5, obligatie: 3, aandeel: 6 },
+    gebeurtenissen: {
+      'BEER': {
+        naam: 'Beurscrash', jaar: 2047,
+        koers: { aandeel: -30 },
+        uitleg: 'Beleggers verkopen massaal hun aandelen. De koersen storten in.',
+      },
+      'RENTE': {
+        naam: 'Rentestijging', jaar: 2067,
+        rente: { sparen: +1, obligatie: +1 },
+        koers: { obligatie: -8 },
+        uitleg: 'De centrale bank verhoogt de rente. Nieuwe obligaties brengen meer op, dus bestaande obligaties worden minder waard.',
+      },
+      'DAK': {
+        naam: 'Grote renovatie', jaar: 2087,
+        kost: 50000,
+        uitleg: 'Je huis moet grondig gerenoveerd worden. Het geld komt eerst van je spaarrekening. Volstaat dat niet, dan verkoop je kasbons, daarna obligaties en ten slotte aandelen.',
+      },
+    },
+    vragen: [
+      'Hoeveel van je eindbedrag is inleg en hoeveel is winst? Hoe komt dat?',
+      'In welke periode groeit je vermogen het snelst? Wat is rente op rente?',
+      'Wat zou je over 80 jaar nog kunnen kopen met dit bedrag? Denk aan inflatie.',
+    ],
+  },
 };
 /* ==================== EINDE VAN HET LESBLOK ==================== */
 </script>
@@ -84,7 +116,7 @@ h1, h2, h3, p { margin: 0; }
 
 header { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 16px; background: var(--app-bar); }
 header h1 { font-size: 21px; font-weight: 600; }
-header .les { margin-right: auto; }
+header .titel { display: flex; align-items: baseline; gap: 12px; margin-right: auto; }
 .btn { padding: 8px 18px; border: 0; border-radius: 20px; background: var(--card); color: var(--primary); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .22); }
 .btn:hover { background: #eef6fc; }
 .btn.vol { background: var(--primary); color: #fff; }
@@ -138,6 +170,7 @@ form.codeform { display: flex; gap: 8px; margin-top: 8px; }
 .balans { overflow-x: auto; }
 .balans table { width: 100%; min-width: 400px; table-layout: fixed; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 .balans th, .balans td { padding: 5px 8px; text-align: right; white-space: nowrap; }
+.balans.breed table { min-width: 540px; }
 /* Vaste breedtes, zodat de kolommen niet verspringen als de cijfers veranderen. */
 .balans thead tr > :nth-child(1) { width: 22%; }
 .balans thead tr > :nth-child(2), .balans thead tr > :nth-child(3) { width: 15%; }
@@ -183,14 +216,12 @@ dialog .acties { justify-content: flex-end; }
 @media (max-width: 860px) {
   .spel { grid-template-columns: minmax(0, 1fr); }
   header .les { display: none; }
-  header h1 { margin-right: auto; }
 }
 </style>
 </head>
 <body>
 <header>
-  <h1>Geld Expeditie</h1>
-  <span class="les" id="les"></span>
+  <div class="titel"><h1>Geld Expeditie</h1><span class="les" id="les"></span></div>
   <button class="btn" id="nieuw" type="button" hidden>Nieuw spel</button>
 </header>
 <main id="main"></main>
@@ -238,7 +269,7 @@ function controleerLessen(lessen) {
     getal(les.startkapitaal, `${code}: startkapitaal`, 1, 1e9);
     getal(les.perMaand, `${code}: perMaand`, 0, 1e7);
     getal(les.startjaar, `${code}: startjaar`, 1900, 2200);
-    getal(les.jaren, `${code}: jaren`, 1, 60);
+    getal(les.jaren, `${code}: jaren`, 1, 100);
     for (const veld of ['startjaar', 'jaren']) if (les[veld] % 1) fouten.push(`${code}: ${veld} moet een geheel getal zijn`);
     for (const k of KEYS) if (les.rente?.[k] === undefined) fouten.push(`${code}: rente voor ${k} ontbreekt`);
     producten(les.rente, `${code}: rente`, -50, 100);
@@ -751,11 +782,12 @@ class Grafiek {
 
   tekenPlot(B, H) {
     const { punten } = this.sim, aantal = punten.length - 1;
-    const links = 66, rechts = B - 14, boven = 8, onder = H - 26;
+    const rechts = B - 14, boven = 8, onder = H - 26;
     const hoogste = Math.max(...punten.map(p => Math.max(p.totaal, p.inleg)), ...(this.rustig?.punten.map(p => p.totaal) || [])) * 1.1;
     const ruw = hoogste / 5, macht = 10 ** Math.floor(Math.log10(ruw));
     const stap = [1, 2, 2.5, 5, 10].find(f => f * macht >= ruw) * macht;
     const top = Math.ceil(hoogste / stap) * stap;
+    const links = Math.max(66, euro(top).length * 7 + 12); // grote bedragen vragen een bredere as
     const kx = (rechts - links) / aantal, ky = (onder - boven) / top;
     const px = m => links + m * kx, py = v => onder - v * ky;
     this.geo = { links, rechts, kx, px, py, boven, onder };
@@ -825,6 +857,7 @@ class Grafiek {
       const waarden = { inleg: euro(inleg), winst: euro(totaal - inleg, true), totaal: euro(totaal) };
       for (const rij in waarden) this.cellen[rij][k].textContent = p ? waarden[rij] : '…';
     }
+    this.balans.classList.toggle('breed', !!this.sim && this.sim.punten.some(q => q.totaal >= 1e6));
     this.rustigWaarde.textContent = this.rustig ? euro(this.rustig.punten[m].totaal) : '';
     this.aflezing.replaceChildren(...(p ? [h('span', {}, `${datum(les, m)}, ${duur(m)}`), ' ', h('b', {}, `${m > this.nu ? 'Verwacht totaal' : 'Totaal'}: ${euro(p.totaal)}`)] : []));
   }
