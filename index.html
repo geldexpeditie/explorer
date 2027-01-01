@@ -194,6 +194,7 @@ dialog h2 { margin: 0 0 16px; font-size: 22px; font-weight: 500; }
   <h1>Geld Expeditie</h1>
   <button class="btn" id="import" title="capitalPlanning.json importeren"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Importeren</span></button>
   <button class="btn" id="export" title="capitalPlanning.json exporteren"><svg class="icon" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></svg><span>Exporteren</span></button>
+  <button class="btn" id="reset" title="Opnieuw beginnen met het standaardscenario"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4v6h6M4.500 15a8 8 0 1 0 1-8.500L4 10"/></svg><span>Reset</span></button>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
 <div class="banner" id="banner" role="status" hidden></div>
@@ -1087,12 +1088,23 @@ function go(i) {
   drawRail();
 }
 
-/* ---------- Import and export ---------- */
+/* ---------- Import, export and reset ---------- */
 
-document.getElementById('export').addEventListener('click', () => {
+function exportPlan() {
   const url = URL.createObjectURL(new Blob([toFile(scenarios)], { type: 'application/json' }));
   h('a', { href: url, download: 'capitalPlanning.json' }).click();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+document.getElementById('export').addEventListener('click', exportPlan);
+document.getElementById('reset').addEventListener('click', () => {
+  const dlg = openDialog('Opnieuw beginnen?',
+    h('p', {}, 'Je huidige plan wordt gewist uit deze browser en vervangen door het standaardscenario. Dit kun je niet ongedaan maken.'),
+    h('p', {}, h('strong', {}, 'Wil je je wijzigingen bewaren? Exporteer dan eerst.'), ' Een bestand dat je eerder importeerde, verandert niet, maar bevat ook je latere wijzigingen niet.'),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn flat', onclick: () => dlg.close() }, 'Annuleren'),
+      // The dialog stays open, so exporting and then resetting is one flow.
+      h('button', { type: 'button', class: 'btn', onclick: () => { exportPlan(); toast('Export gestart. Controleer je downloads voor je reset.'); } }, 'Exporteren'),
+      h('button', { type: 'button', class: 'btn filled', onclick: () => { scenarios = defaultPlan(); changed(); dlg.close(); toast('Het standaardscenario staat klaar'); } }, 'Reset')));
 });
 document.getElementById('import').addEventListener('click', () => document.getElementById('file').click());
 document.getElementById('file').addEventListener('change', async e => {
