@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Geld Expeditie</title>
+<style>
+:root {
+  color-scheme: light;
+  --primary: #00658f;
+  --on-primary: #ffffff;
+  --primary-container: #c8e6ff;
+  --app-bar: #87ceff;
+  --surface: #f7f9fd;
+  --card: #ffffff;
+  --area: #e0e3e8;
+  --panel: #dde3ea;
+  --text: #181c20;
+  --text-2: #41484d;
+  --line: #c1c7ce;
+  --error: #ba1a1a;
+  --chart-surface: #1f2429;
+  --chart-text: #e6eaee;
+  --chart-text-2: #a9b2ba;
+  --chart-grid: #394149;
+  --s-total: #0aac23;
+  --s-interest: #e24d8b;
+  --s-stock: #338ced;
+  --s-bond: #e76624;
+  --s-cashBond: #00a888;
+  --s-savings: #d28e05;
+  --s-income: #9887ef;
+  --s-expense: #eb6263;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  display: flex; flex-direction: column;
+  font: 14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  color: var(--text); background: var(--surface);
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+svg.icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+[hidden] { display: none !important; }
+
+/* App bar */
+.appbar { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 8px 16px; background: var(--app-bar); }
+.appbar h1 { margin: 0 auto 0 0; font-size: 21px; font-weight: 500; }
+.banner { padding: 8px 16px; background: #ffdf9e; color: #261a00; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border: 0; border-radius: 20px; background: var(--card); color: var(--primary); font-weight: 600; white-space: nowrap; box-shadow: 0 1px 2px rgb(0 0 0 / .22); }
+.btn:hover { background: #eef6fc; }
+.btn svg.icon { width: 16px; height: 16px; }
+.btn.flat { background: none; box-shadow: none; }
+.btn.flat:hover { background: rgb(0 101 143 / .1); }
+.btn.filled { background: var(--primary); color: var(--on-primary); }
+.btn.filled:hover { background: #005277; }
+.icon-btn { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-2); flex: none; }
+.icon-btn:hover { background: rgb(0 0 0 / .08); }
+.icon-btn svg.icon { width: 18px; height: 18px; }
+
+/* Shell */
+.shell { flex: 1; min-height: 0; display: flex; }
+.rail { display: flex; flex-direction: column; gap: 4px; width: 208px; padding: 12px; background: var(--surface); transition: width .15s; flex: none; }
+.rail button.dest { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 0; border-radius: 24px; background: none; text-align: left; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.rail button.dest:hover { background: rgb(0 0 0 / .06); }
+.rail button.dest[aria-current=page] { background: var(--primary-container); }
+.rail .toggle { margin: auto 0 0 auto; }
+.rail.collapsed { width: 72px; }
+.rail.collapsed .dest span { display: none; }
+main { flex: 1; min-width: 0; padding: 8px; background: var(--area); overflow: auto; container-type: inline-size; }
+
+/* Configuration */
+.config { height: 100%; container-type: inline-size; }
+.config-inner { height: 100%; min-height: 560px; display: flex; flex-direction: column; gap: 12px; padding: 4px; }
+.config-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.config-head h2 { margin: 0; font-size: 22px; }
+.seg { display: inline-flex; margin-left: auto; border: 1px solid #71787e; border-radius: 20px; overflow: hidden; }
+.seg button { padding: 6px 18px; border: 0; background: var(--surface); }
+.seg button + button { border-left: 1px solid #71787e; }
+.seg button[aria-pressed=true] { background: var(--primary-container); font-weight: 600; }
+.seg button:focus-visible { outline-offset: -3px; }
+.lists { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 16px; }
+.section { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; margin-bottom: 8px; }
+.section-head h3 { margin: 0; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.section-head h3 em { color: var(--primary); font-weight: 400; font-size: 14px; }
+.items { flex: 1; min-height: 0; margin: 0; padding: 2px; list-style: none; overflow: auto; }
+.item { display: flex; align-items: center; margin-bottom: 8px; border-radius: 12px; background: var(--card); box-shadow: 0 1px 2px rgb(0 0 0 / .2); }
+.item.selected { background: var(--primary-container); box-shadow: 0 2px 6px rgb(0 0 0 / .28); }
+.item .pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 10px 4px 10px 14px; border: 0; border-radius: 12px; background: none; text-align: left; }
+.item .pick div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.item .pick small { display: block; color: var(--text-2); font-style: italic; }
+.item .count { color: var(--text-2); font-size: 13px; white-space: nowrap; }
+.item .icon-btn { margin-right: 6px; }
+.empty { display: grid; place-items: center; flex: 1; padding: 24px; font-style: italic; color: var(--text-2); text-align: center; }
+.details { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 32px; min-height: 220px; padding: 16px; border-radius: 8px; background: var(--panel); }
+.details h3 { display: flex; align-items: center; gap: 4px; margin: 0 0 6px; font-size: 16px; font-weight: 500; }
+.details dl { margin: 0; }
+.details dl div { overflow-wrap: anywhere; }
+.details dt, .details dd { display: inline; margin: 0; }
+.details dd { color: var(--primary); font-weight: 700; }
+.dot { display: inline-block; width: 20px; height: 20px; border: 1px solid #fff; border-radius: 50%; vertical-align: middle; }
+@container (max-width: 760px) {
+  .config-inner { height: auto; min-height: 0; }
+  .lists, .details { grid-auto-flow: row; grid-auto-columns: auto; }
+  .lists .items { max-height: 260px; }
+  .details { gap: 16px; }
+}
+
+/* Chart pages */
+.charts { height: 100%; display: grid; gap: 8px; }
+.charts.one { min-height: 460px; }
+.charts.two { grid-template-columns: repeat(2, minmax(0, 1fr)); min-height: 460px; }
+.charts.four { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(430px, 1fr); }
+.chart { color-scheme: dark; display: flex; flex-direction: column; gap: 6px; min-width: 0; min-height: 0; height: 100%; padding: 10px 12px; border-radius: 12px; background: var(--chart-surface); color: var(--chart-text); container-type: inline-size; }
+.chart :focus-visible { outline-color: #87ceff; }
+.chart-head { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.chart-head select { width: min(420px, 70%); padding: 6px 10px; border: 0; border-bottom: 1px solid #6b757e; background: var(--chart-surface); color: var(--chart-text); font-size: 16px; text-overflow: ellipsis; }
+.chart-head .btn { padding: 5px 12px; background: #313941; color: var(--chart-text); box-shadow: none; }
+.chart-head .btn:hover { background: #404a54; }
+.chart .desc { min-height: 20px; color: var(--chart-text-2); font-style: italic; text-align: center; overflow-wrap: anywhere; }
+.plot { position: relative; flex: 1; min-height: 200px; touch-action: pan-y; }
+.plot svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.plot text { font-size: 12px; fill: var(--chart-text-2); font-variant-numeric: tabular-nums; }
+.plot text.event { fill: var(--chart-text); paint-order: stroke; stroke: var(--chart-surface); stroke-width: 3px; }
+.readout { min-height: 20px; text-align: center; color: var(--chart-text); font-variant-numeric: tabular-nums; }
+.legend { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.legend button { min-width: 0; padding: 6px 4px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--chart-text-2); text-align: center; }
+.legend button:hover { border-color: #55606a; }
+.legend button[aria-pressed=true] { background: #313941; color: var(--chart-text); }
+.legend .key { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border: 2px solid var(--c); border-radius: 3px; vertical-align: -1px; }
+.legend button[aria-pressed=true] .key { background: var(--c); }
+.legend b { display: block; font-weight: 500; font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+@container (max-width: 820px) { .legend { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@container (max-width: 380px) { .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.table-wrap { flex: 1; min-height: 200px; overflow: auto; }
+.table-wrap table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table-wrap th, .table-wrap td { padding: 5px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--chart-grid); }
+.table-wrap thead th { position: sticky; top: 0; background: var(--chart-surface); color: var(--chart-text-2); font-weight: 600; }
+.table-wrap th:first-child { text-align: left; }
+
+/* Both page */
+.both { height: 100%; display: flex; }
+.both > .pane { min-width: 0; overflow: auto; }
+.both > .pane.cfg { flex: 1; }
+.splitter { width: 8px; margin: 0 3px; flex: none; border-radius: 4px; background: #b3bac1; cursor: col-resize; touch-action: none; }
+.splitter:hover { background: var(--primary); }
+
+@container (max-width: 760px) {
+  .charts.two, .charts.four { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .charts.two .chart, .charts.four .chart { height: 460px; }
+  .both { flex-direction: column; height: auto; gap: 8px; }
+  .both > .pane { width: auto !important; }
+  .both > .pane.view { height: 460px; }
+  .both .config { height: auto; }
+  .splitter { display: none; }
+}
+@media (max-width: 700px) {
+  .shell { flex-direction: column-reverse; }
+  .rail, .rail.collapsed { flex-direction: row; width: auto; padding: 6px; }
+  .rail .toggle { display: none; }
+  .rail button.dest, .rail.collapsed button.dest { flex-direction: column; gap: 2px; min-width: 0; padding: 6px 2px; font-size: 11px; border-radius: 12px; }
+  .rail .dest span, .rail.collapsed .dest span { display: inline; }
+  .appbar .btn span { display: none; }
+}
+
+/* Dialogs */
+dialog { width: min(440px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 24px; border: 0; border-radius: 24px; background: #f0f4f9; color: var(--text); box-shadow: 0 8px 30px rgb(0 0 0 / .35); }
+dialog::backdrop { background: rgb(0 0 0 / .5); }
+dialog h2 { margin: 0 0 16px; font-size: 22px; font-weight: 500; }
+.field { margin-bottom: 14px; }
+.field label { display: block; margin-bottom: 4px; }
+.field .req { color: var(--error); }
+.field input, .field select, .field textarea { width: 100%; padding: 9px 12px; border: 1px solid #71787e; border-radius: 4px; background: var(--card); }
+.field input.num { text-align: right; }
+.field input[type=color] { width: 64px; height: 38px; padding: 3px; }
+.field textarea { resize: vertical; }
+.field [aria-invalid=true] { border-color: var(--error); }
+.field .err { color: var(--error); font-size: 12.5px; }
+.actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.result { padding: 14px 16px; border-radius: 8px; background: var(--primary-container); font-size: 16px; font-weight: 700; }
+.result div { display: flex; align-items: center; min-height: 34px; }
+.result output { margin-left: auto; color: var(--primary); user-select: all; }
+.toast { position: fixed; inset: auto auto 24px 50%; z-index: 10; margin: 0; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 12px 18px; border: 0; border-radius: 6px; background: #2d3135; color: #fff; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <h1>Geld Expeditie</h1>
+  <button class="btn" id="import" title="capitalPlanning.json importeren"><svg class="icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></svg><span>Importeren</span></button>
+  <button class="btn" id="export" title="capitalPlanning.json exporteren"><svg class="icon" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 20h16"/></svg><span>Exporteren</span></button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<div class="banner" id="banner" role="status" hidden></div>
+<div class="shell">
+  <nav class="rail" id="rail" aria-label="Pagina's"></nav>
+  <main id="main"></main>
+</div>
+<div class="toast" id="toast" role="status" popover="manual"></div>
+
+<script>
+'use strict';
+
+/* ---------- Model and simulation (same rules as lib/models) ---------- */
+
+// MONTHS, the asset type keys and 'Monthly'/'Yearly' are written to capitalPlanning.json, so they stay English; only the labels are Dutch.
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const MONTH_LABELS = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+const FREQUENCIES = [['Monthly', 'Maandelijks'], ['Yearly', 'Jaarlijks']];
+const ASSET_TYPES = [
+  ['Asset', 'Gewone belegging'],
+  ['RegularSavingsAccount', 'Gereglementeerde spaarrekening'],
+  ['Bond', 'Obligatie'],
+  ['CashBond', 'Kasbon'],
+  ['Stock', 'Aandeel'],
+];
+const BUCKET = { Stock: 'stock', Bond: 'bond', CashBond: 'cashBond' }; // anything else counts as savings
+const SERIES = [
+  { key: 'total', label: 'Totaal', on: true },
+  { key: 'interest', label: 'Rente', on: false },
+  { key: 'stock', label: 'Aandelen', on: true },
+  { key: 'bond', label: 'Obligaties', on: true },
+  { key: 'cashBond', label: 'Kasbons', on: true },
+  { key: 'savings', label: 'Spaargeld', on: true },
+  { key: 'income', label: 'Inkomsten', on: false },
+  { key: 'expense', label: 'Uitgaven', on: false },
+];
+
+const newId = () => globalThis.crypto?.randomUUID?.()
+  ?? 'id-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+const emptyMonth = () => ({ income: 0, expense: 0, savings: 0, stock: 0, bond: 0, cashBond: 0, interest: 0, total: 0 });
+
+function simulateAsset(asset, startYear, numberOfYears) {
+  const bucket = BUCKET[asset.type] || 'savings';
+  const capitalises = asset.type === 'RegularSavingsAccount';
+  const left = asset.recurringTransactions.map(t => t.iterations);
+  // Entry 0 is December of the year before, so the graph starts at the beginning of the year.
+  const out = [emptyMonth()];
+  let capital = 0, interest = 0, income = 0, expense = 0, started = false;
+
+  for (let year = startYear; year < startYear + numberOfYears; year++) {
+    for (let month = 1; month <= 12; month++) {
+      const entry = emptyMonth();
+      if (year === asset.startYear && month === asset.startMonth) {
+        capital = asset.initialPrincipal;
+        started = true;
+      }
+      if (started) {
+        if (capitalises && month === 12) { // savings accounts pay their interest into the capital each December
+          capital += interest;
+          interest = 0;
+        }
+        asset.recurringTransactions.forEach((t, i) => {
+          // Kept identical to RecurringTransactionCountDown.getPrincipal in the Flutter app.
+          const due = month >= t.startMonth && year >= t.startYear && left[i] > 0
+            && (t.frequency === 'Monthly' || month === 12);
+          if (!due) return;
+          left[i]--;
+          if (t.principal < 0) expense -= t.principal; else income += t.principal;
+          capital += t.principal;
+        });
+        interest += capital * asset.interest / 100 / 12;
+        entry[bucket] = capital;
+        entry.income = income;
+        entry.expense = expense;
+        entry.interest = interest;
+        entry.total = capital + interest;
+      }
+      out.push(entry);
+    }
+  }
+  return out;
+}
+
+function simulateScenario(s) {
+  const sum = Array.from({ length: s.numberOfYears * 12 + 1 }, emptyMonth);
+  for (const asset of s.assets) {
+    simulateAsset(asset, s.startYear, s.numberOfYears).forEach((entry, i) => {
+      for (const k in entry) sum[i][k] += entry[k];
+    });
+  }
+  return sum;
+}
+
+function cagr(begin, end, years) {
+  return {
+    cagr: (Math.pow(end / begin, 1 / years) - 1) * 100,
+    average: (end - begin) / begin / years * 100,
+  };
+}
+
+function cloneScenario(s) {
+  const c = structuredClone(s);
+  c.id = newId();
+  c.name = 'Kopie van ' + s.name;
+  for (const a of c.assets) {
+    a.id = newId();
+    for (const t of a.recurringTransactions) t.id = newId();
+  }
+  for (const e of c.scenarioEvents) e.id = newId();
+  return c;
+}
+
+function defaultPlan() {
+  const now = new Date();
+  return [{
+    id: newId(), name: 'Standaardscenario', description: 'Standaardscenario',
+    maxAmount: 1000000, startYear: now.getFullYear(), numberOfYears: 24,
+    assets: [{
+      id: newId(), type: 'RegularSavingsAccount', name: 'Standaardspaarrekening', description: 'Standaardspaarrekening',
+      startMonth: now.getMonth() + 1, startYear: now.getFullYear(), initialPrincipal: 25000, interest: 0.01,
+      loyaltyPremium: 0, recurringTransactions: [],
+    }],
+    scenarioEvents: [],
+  }];
+}
+
+/* ---------- File format: the app's own capitalPlanning.json ---------- */
+
+function monthNumber(name) {
+  const i = MONTHS.findIndex(m => m.toLowerCase() === String(name).toLowerCase());
+  return i < 0 ? 1 : i + 1;
+}
+function colorToDart(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => (parseInt(hex.slice(i, i + 2), 16) / 255).toFixed(4));
+  return `Color(alpha: 1.0000, red: ${r}, green: ${g}, blue: ${b}, colorSpace: ColorSpace.sRGB)`;
+}
+function colorFromDart(text) {
+  const m = /red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)/.exec(text);
+  if (!m) return '#2196f3';
+  return '#' + m.slice(1).map(v => Math.min(255, Math.round(v * 255)).toString(16).padStart(2, '0')).join('');
+}
+
+function toFile(scenarios) {
+  const json = JSON.stringify({
+    scenarios: scenarios.map(s => ({
+      id: s.id, name: s.name, description: s.description,
+      maxAmount: '@@' + s.maxAmount + '@@',
+      startYear: s.startYear, numberOfYears: s.numberOfYears,
+      assets: s.assets.map(a => ({
+        type: a.type, id: a.id, name: a.name, description: a.description,
+        startMonth: MONTHS[a.startMonth - 1], startYear: a.startYear,
+        initialPrincipal: String(a.initialPrincipal), interest: String(a.interest),
+        recurringTransactions: a.recurringTransactions.map(t => ({
+          id: t.id, name: t.name, startMonth: MONTHS[t.startMonth - 1], startYear: t.startYear,
+          amount: String(t.principal), frequency: t.iterations, frequencyType: t.frequency,
+        })),
+        ...(a.type === 'RegularSavingsAccount' ? { loyaltyPremium: String(a.loyaltyPremium) } : {}),
+      })),
+      scenarioEvents: s.scenarioEvents.map(e => ({
+        id: e.id, name: e.name, month: MONTHS[e.month - 1], year: e.year, color: colorToDart(e.color),
+      })),
+    })),
+  });
+  // The Flutter app only accepts maxAmount written as a decimal (1000000.0, not 1000000).
+  return json.replace(/"maxAmount":"@@([^"@]+)@@"/g, (_, n) => '"maxAmount":' + (/[.e]/.test(n) ? n : n + '.0'));
+}
+
+function fromFile(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error('het is geen geldige JSON'); }
+  if (!data || !Array.isArray(data.scenarios)) throw new Error("er staat geen lijst met scenario's in");
+  const num = (v, what) => {
+    const n = typeof v === 'string' && v.trim() === '' ? NaN : Number(v ?? NaN);
+    if (!Number.isFinite(n)) throw new Error(`"${what}" is geen getal`);
+    return n;
+  };
+  const int = (v, what) => {
+    const n = num(v, what);
+    if (!Number.isInteger(n)) throw new Error(`"${what}" is geen geheel getal`);
+    return n;
+  };
+  const str = v => (v == null ? '' : String(v));
+  return data.scenarios.map(s => {
+    const numberOfYears = int(s.numberOfYears, 'numberOfYears');
+    if (numberOfYears < 1 || numberOfYears > 100) throw new Error('"numberOfYears" moet tussen 1 en 100 liggen');
+    return {
+      id: str(s.id) || newId(), name: str(s.name), description: str(s.description),
+      maxAmount: num(s.maxAmount, 'maxAmount'), startYear: int(s.startYear, 'startYear'), numberOfYears,
+      assets: (s.assets || []).map(a => ({
+        id: str(a.id) || newId(), type: ASSET_TYPES.some(t => t[0] === a.type) ? a.type : 'Asset',
+        name: str(a.name), description: str(a.description),
+        startMonth: monthNumber(a.startMonth), startYear: int(a.startYear, 'startYear'),
+        initialPrincipal: num(a.initialPrincipal, 'initialPrincipal'), interest: num(a.interest, 'interest'),
+        loyaltyPremium: num(a.loyaltyPremium ?? 0, 'loyaltyPremium'),
+        recurringTransactions: (a.recurringTransactions || []).map(t => ({
+          id: str(t.id) || newId(), name: str(t.name),
+          startMonth: monthNumber(t.startMonth), startYear: int(t.startYear, 'startYear'),
+          principal: num(t.amount, 'amount'), iterations: int(t.frequency, 'frequency'),
+          frequency: t.frequencyType === 'Monthly' ? 'Monthly' : 'Yearly',
+        })),
+      })),
+      scenarioEvents: (s.scenarioEvents || []).map(e => ({
+        id: str(e.id) || newId(), name: str(e.name), month: monthNumber(e.month),
+        year: int(e.year, 'year'), color: colorFromDart(str(e.color)),
+      })),
+    };
+  });
+}
+
+/* ---------- Storage ---------- */
+
+const STORE_KEY = 'capitalPlanning.json';
+let scenarios = [];
+
+function showBanner(text) {
+  const b = document.getElementById('banner');
+  b.textContent = text;
+  b.hidden = false;
+}
+function save() {
+  try {
+    localStorage.setItem(STORE_KEY, toFile(scenarios));
+  } catch {
+    showBanner('Deze browser laat de pagina niet opslaan. Gebruik Exporteren om je wijzigingen te bewaren voordat je de pagina sluit.');
+  }
+}
+function load() {
+  let text = null;
+  try { text = localStorage.getItem(STORE_KEY); } catch { /* save() reports it */ }
+  if (text) {
+    try {
+      scenarios = fromFile(text);
+    } catch (e) {
+      try { localStorage.setItem(STORE_KEY + '.unreadable', text); } catch { /* nothing more to do */ }
+      showBanner(`Het opgeslagen plan kon niet worden gelezen (${e.message}). Daarom is een standaardplan geladen. De oude gegevens blijven in deze browser bewaard als "${STORE_KEY}.unreadable".`);
+    }
+  }
+  if (!scenarios.length) {
+    scenarios = defaultPlan();
+    save();
+  }
+}
+function changed() {
+  save();
+  page.update();
+}
+
+/* ---------- Small helpers ---------- */
+
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k in el && k !== 'list' && typeof v !== 'string') el[k] = v;
+    else el.setAttribute(k, v);
+  }
+  el.append(...children.flat().filter(c => c != null && c !== false));
+  return el;
+}
+const SVG = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, text) {
+  const el = document.createElementNS(SVG, tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  if (text != null) el.textContent = text;
+  return el;
+}
+const ICONS = {
+  config: 'M4 7h10m4 0h2M4 17h2m4 0h10M16 5v4M8 15v4',
+  graph: 'M4 4v16h16M7 15l4-5 3 3 5-7',
+  grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  side: 'M4 5h7v14H4zM13 5h7v14h-7z',
+  both: 'M4 5h16v14H4zM12 5v14M6.500 15l2-3 1.500 1M14.500 9.500h3M14.500 13h3',
+  left: 'm14 6-6 6 6 6', right: 'm10 6 6 6-6 6',
+  add: 'M12 5v14M5 12h14',
+  edit: 'm4 20 1-4L16 5l3 3L8 19zM14 7l3 3',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  del: 'M5 7h14M10 4h4M7 7l1 13h8l1-13M10.500 11v5M13.500 11v5',
+  calc: 'M6 3h12v18H6zM9 7h6M9 12h.01M12 12h.01M15 12h.01M9 16h.01M12 16h.01M15 16h.01',
+};
+function icon(name) {
+  const el = s('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+  el.append(s('path', { d: ICONS[name] }));
+  return el;
+}
+const iconBtn = (name, label, onclick, fid) =>
+  h('button', { type: 'button', class: 'icon-btn', title: label, 'aria-label': label, 'data-fid': fid, onclick }, icon(name));
+
+// Decimals are shown with a comma; input accepts a comma or a point.
+const comma = v => String(v).replace('.', ',');
+const parseNumber = text => Number(text.replace(',', '.'));
+const group = digits => digits.replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+const fmt = v => { const r = Math.round(v) || 0; return (r < 0 ? '-' : '') + group(String(Math.abs(r))); };
+function money(v) {
+  const [int, dec] = Math.abs(v).toFixed(2).split('.');
+  return (v < 0 ? '-' : '') + '€' + group(int) + (dec === '00' ? '' : ',' + dec);
+}
+
+let toastTimer;
+function toast(text) {
+  const t = document.getElementById('toast');
+  t.textContent = text;
+  // As a popover it also shows above an open dialog.
+  if (t.matches(':popover-open')) t.hidePopover();
+  t.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidePopover(), 2500);
+}
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast('Gekopieerd: ' + text);
+  } catch {
+    toast('Kopiëren is mislukt. Selecteer het getal en kopieer het zelf.');
+  }
+}
+
+/* ---------- Dialogs and forms ---------- */
+
+function openDialog(title, ...content) {
+  const opener = document.activeElement?.dataset?.fid;
+  const dlg = h('dialog', { 'aria-label': title }, h('h2', {}, title), ...content);
+  dlg.addEventListener('close', () => {
+    dlg.remove();
+    if (opener) document.querySelector(`[data-fid="${CSS.escape(opener)}"]`)?.focus();
+  });
+  document.body.append(dlg);
+  dlg.showModal();
+  return dlg;
+}
+
+/* A field: { key, label, type: text|area|int|number|select|color, value, required, min, max, check, options, showIf } */
+function checkField(f, raw) {
+  const text = raw.trim();
+  if (f.required && !text) return 'Dit veld is verplicht';
+  if (!text || (f.type !== 'int' && f.type !== 'number')) return '';
+  const n = parseNumber(text);
+  if (!Number.isFinite(n) || (f.type === 'int' && !/^[+-]?\d+$/.test(text))) return 'Vul een geldig getal in';
+  if (f.min != null && n < f.min) return `De waarde moet minstens ${f.min} zijn`;
+  if (f.max != null && n > f.max) return `De waarde mag hoogstens ${f.max} zijn`;
+  return f.check ? f.check(n) : '';
+}
+
+function buildForm(fields, onInput) {
+  const inputs = {}, rows = {}, errors = {};
+  const body = fields.map(f => {
+    const id = 'f-' + f.key;
+    const props = { id, name: f.key, 'aria-describedby': id + '-err' };
+    let input;
+    if (f.type === 'select') {
+      input = h('select', props, f.options.map(([v, l]) => h('option', { value: String(v) }, l)));
+    } else if (f.type === 'area') {
+      input = h('textarea', { ...props, rows: f.rows || 2 });
+    } else {
+      const numeric = f.type === 'int' || f.type === 'number';
+      input = h('input', { ...props, type: f.type === 'color' ? 'color' : 'text', class: numeric ? 'num' : null, inputmode: numeric && f.min >= 0 ? 'decimal' : null, autocomplete: 'off' });
+    }
+    input.value = f.type === 'number' ? comma(f.value ?? '') : f.value ?? '';
+    input.addEventListener('input', () => { validate(f); sync(); onInput?.(); });
+    inputs[f.key] = input;
+    errors[f.key] = h('div', { class: 'err', id: id + '-err', role: 'alert' });
+    return rows[f.key] = h('div', { class: 'field' },
+      h('label', { for: id }, f.label, f.required && h('span', { class: 'req', 'aria-hidden': 'true' }, ' *')), input, errors[f.key]);
+  });
+  const visible = f => !f.showIf || f.showIf(inputs);
+  const sync = () => fields.forEach(f => { rows[f.key].hidden = !visible(f); });
+  function validate(f) {
+    const msg = visible(f) ? checkField(f, inputs[f.key].value) : '';
+    errors[f.key].textContent = msg;
+    inputs[f.key].setAttribute('aria-invalid', String(!!msg));
+    return !msg;
+  }
+  sync();
+  return {
+    body,
+    valid: () => {
+      const bad = fields.filter(f => !validate(f));
+      if (bad.length && !onInput) inputs[bad[0].key].focus();
+      return !bad.length;
+    },
+    values: () => Object.fromEntries(fields.map(f => {
+      const v = inputs[f.key].value;
+      return [f.key, f.type === 'int' || f.type === 'number' || f.numeric ? parseNumber(v) : f.type === 'area' ? v : v.trim()];
+    })),
+  };
+}
+
+function formDialog(title, submitLabel, fields, onSubmit) {
+  const form = buildForm(fields);
+  const el = h('form', {
+    novalidate: '',
+    onsubmit: e => {
+      e.preventDefault();
+      if (!form.valid()) return;
+      onSubmit(form.values());
+      dlg.close();
+    },
+  }, form.body, h('div', { class: 'actions' },
+    h('button', { type: 'button', class: 'btn flat', onclick: () => dlg.close() }, 'Annuleren'),
+    h('button', { type: 'submit', class: 'btn filled' }, submitLabel)));
+  const dlg = openDialog(title, el);
+}
+
+const monthOptions = MONTH_LABELS.map((m, i) => [i + 1, m]);
+const positive = n => (n > 0 ? '' : 'Vul een positief bedrag in');
+const rate = n => (n >= 0 ? '' : 'Vul een geldig percentage in');
+const inScenario = sc => ({ min: sc.startYear, max: sc.startYear + sc.numberOfYears });
+
+function scenarioDialog(sc) {
+  formDialog(sc ? 'Scenario bewerken' : 'Scenario toevoegen', sc ? 'Opslaan' : 'Toevoegen', [
+    { key: 'name', label: 'Naam', type: 'text', required: true, value: sc?.name },
+    { key: 'description', label: 'Omschrijving', type: 'area', rows: 3, value: sc?.description },
+    { key: 'startYear', label: 'Startjaar', type: 'int', required: true, min: 2000, max: 2100, value: sc?.startYear ?? new Date().getFullYear() },
+    { key: 'numberOfYears', label: 'Aantal jaren', type: 'int', required: true, min: 1, max: 100, value: sc?.numberOfYears ?? 24 },
+    { key: 'maxAmount', label: 'Maximumbedrag', type: 'number', required: true, check: positive, value: sc?.maxAmount ?? 1000000 },
+  ], v => {
+    if (sc) Object.assign(sc, v);
+    else scenarios.push({ id: newId(), ...v, assets: [], scenarioEvents: [] });
+    changed();
+  });
+}
+
+function assetDialog(sc, a) {
+  formDialog(a ? 'Belegging bewerken' : 'Belegging toevoegen', a ? 'Opslaan' : 'Toevoegen', [
+    { key: 'name', label: 'Naam', type: 'text', required: true, value: a?.name },
+    { key: 'type', label: 'Type belegging', type: 'select', options: ASSET_TYPES, value: a?.type ?? 'Asset' },
+    { key: 'description', label: 'Omschrijving', type: 'area', value: a?.description },
+    { key: 'startMonth', label: 'Startmaand', type: 'select', numeric: true, required: true, options: monthOptions, value: a?.startMonth ?? 1 },
+    { key: 'startYear', label: 'Startjaar', type: 'int', required: true, ...inScenario(sc), value: a?.startYear ?? sc.startYear },
+    { key: 'initialPrincipal', label: 'Beginkapitaal', type: 'number', required: true, check: positive, value: a?.initialPrincipal },
+    { key: 'interest', label: 'Rentevoet (%)', type: 'number', required: true, check: rate, value: a?.interest },
+    { key: 'loyaltyPremium', label: 'Getrouwheidspremie (%)', type: 'number', required: true, check: rate, value: a?.loyaltyPremium ?? 0, showIf: i => i.type.value === 'RegularSavingsAccount' },
+  ], v => {
+    if (v.type !== 'RegularSavingsAccount') v.loyaltyPremium = 0;
+    if (a) Object.assign(a, v);
+    else sc.assets.push({ id: newId(), ...v, recurringTransactions: [] });
+    changed();
+  });
+}
+
+function transactionDialog(sc, a, t) {
+  formDialog(t ? 'Terugkerende transactie bewerken' : 'Terugkerende transactie toevoegen', t ? 'Opslaan' : 'Toevoegen', [
+    { key: 'name', label: 'Naam', type: 'text', required: true, value: t?.name },
+    { key: 'principal', label: 'Bedrag (negatief om op te nemen)', type: 'number', required: true, value: t?.principal },
+    { key: 'startMonth', label: 'Startmaand', type: 'select', numeric: true, required: true, options: monthOptions, value: t?.startMonth ?? 1 },
+    { key: 'startYear', label: 'Startjaar', type: 'int', required: true, ...inScenario(sc), value: t?.startYear ?? sc.startYear },
+    { key: 'frequency', label: 'Frequentie', type: 'select', options: FREQUENCIES, value: t?.frequency ?? 'Monthly' },
+    { key: 'iterations', label: 'Aantal keren', type: 'int', required: true, min: 1, value: t?.iterations ?? 1 },
+  ], v => {
+    if (t) Object.assign(t, v);
+    else a.recurringTransactions.push({ id: newId(), ...v });
+    changed();
+  });
+}
+
+function eventDialog(sc, e) {
+  formDialog(e ? 'Gebeurtenis bewerken' : 'Gebeurtenis toevoegen', e ? 'Opslaan' : 'Toevoegen', [
+    { key: 'name', label: 'Naam', type: 'text', required: true, value: e?.name },
+    { key: 'month', label: 'Maand', type: 'select', numeric: true, required: true, options: monthOptions, value: e?.month ?? 1 },
+    { key: 'year', label: 'Jaar', type: 'int', required: true, ...inScenario(sc), value: e?.year ?? sc.startYear },
+    { key: 'color', label: 'Kleur', type: 'color', value: e?.color ?? '#2196f3' },
+  ], v => {
+    if (e) Object.assign(e, v);
+    else sc.scenarioEvents.push({ id: newId(), ...v });
+    changed();
+  });
+}
+
+function cagrDialog() {
+  const above0 = n => (n > 0 ? '' : 'Vul een positieve waarde in');
+  const form = buildForm([
+    { key: 'begin', label: 'Beginprijs', type: 'number', required: true, check: above0, value: 287.393 },
+    { key: 'end', label: 'Eindprijs', type: 'number', required: true, check: above0, value: 603.59 },
+    { key: 'years', label: 'Aantal jaren', type: 'number', required: true, check: above0, value: 5 },
+  ], update);
+  const line = label => {
+    const out = h('output', {});
+    const copy = iconBtn('copy', `Resultaat ${label} kopiëren`, () => copyText(out.dataset.value));
+    return { out, copy, el: h('div', {}, label + ':', out, copy) };
+  };
+  const rows = { cagr: line('CAGR'), average: line('Gemiddelde') };
+  function update() {
+    const ok = form.valid(), v = form.values();
+    const result = ok ? cagr(v.begin, v.end, v.years) : null;
+    for (const k in rows) {
+      const text = result ? comma(result[k].toFixed(2)) : '';
+      rows[k].out.textContent = result ? text + '%' : '-,--%';
+      rows[k].out.dataset.value = text;
+      rows[k].copy.hidden = !result;
+    }
+  }
+  update();
+  const dlg = openDialog('CAGR-calculator', form.body,
+    h('div', { class: 'result' }, rows.cagr.el, rows.average.el),
+    h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn flat', onclick: () => dlg.close() }, 'Sluiten')));
+}
+
+/* ---------- Configuration page ---------- */
+
+const selection = { scenario: null, asset: null, transaction: null, event: null, view: 'assets' };
+
+class ConfigPage {
+  constructor(onScenarioSelect) {
+    this.onScenarioSelect = onScenarioSelect;
+    this.root = h('div', { class: 'config' });
+    this.update();
+  }
+
+  /* Resolve the selected ids; whatever no longer exists falls back to the first item. */
+  current() {
+    const pick = (list, key) => {
+      const found = list.find(x => x.id === selection[key]) || list[0] || null;
+      selection[key] = found?.id ?? null;
+      return found;
+    };
+    const sc = pick(scenarios, 'scenario');
+    const asset = pick(sc?.assets || [], 'asset');
+    const transaction = pick(asset?.recurringTransactions || [], 'transaction');
+    const event = pick(sc?.scenarioEvents || [], 'event');
+    return { sc, asset, transaction, event };
+  }
+
+  select(key, id) {
+    selection[key] = id;
+    this.update();
+  }
+
+  section(title, context, addLabel, onAdd, key, items, emptyText, onDelete) {
+    const list = items.length
+      ? h('ul', { class: 'items', 'data-list': key }, items.map(it => {
+          const on = it.id === selection[key];
+          return h('li', { class: on ? 'item selected' : 'item' },
+            h('button', { type: 'button', class: 'pick', 'aria-pressed': String(on), 'data-fid': 'pick-' + it.id, onclick: () => this.select(key, it.id) },
+              h('div', {}, it.title, h('small', {}, it.subtitle)),
+              it.count != null && h('span', { class: 'count' }, 'Items: ' + it.count)),
+            iconBtn('del', it.title + ' verwijderen', () => onDelete(it.id)));
+        }))
+      : h('div', { class: 'empty' }, emptyText);
+    return h('section', { class: 'section' },
+      h('div', { class: 'section-head' },
+        h('h3', { title: context ? `${title} ${context}` : null }, title, context && h('em', {}, ' ' + context)),
+        onAdd && h('button', { type: 'button', class: 'btn', 'data-fid': 'add-' + key, onclick: onAdd }, icon('add'), addLabel)),
+      list);
+  }
+
+  details(title, rows, buttons) {
+    return h('section', {}, h('h3', {}, title, ...buttons),
+      h('dl', {}, rows.map(([k, v]) => h('div', {}, h('dt', {}, k + ': '), h('dd', {}, v)))));
+  }
+
+  update() {
+    const { sc, asset, transaction, event } = this.current();
+    const scroll = Object.fromEntries([...this.root.querySelectorAll('[data-list]')].map(el => [el.dataset.list, el.scrollTop]));
+    const focused = this.root.contains(document.activeElement) ? document.activeElement.dataset.fid : null;
+    const remove = (list, id) => { list.splice(list.findIndex(x => x.id === id), 1); changed(); };
+    const assetsView = selection.view === 'assets';
+
+    const lists = [this.section("Scenario's", '', 'Scenario toevoegen', () => scenarioDialog(), 'scenario',
+      scenarios.map(x => ({ id: x.id, title: x.name, subtitle: x.description, count: x.assets.length })),
+      "Geen scenario's beschikbaar", id => remove(scenarios, id))];
+    const details = [];
+
+    if (sc) {
+      details.push(this.details('Scenariodetails', [
+        ['Naam', sc.name], ['Omschrijving', sc.description], ['Maximumkapitaal', money(sc.maxAmount)],
+        ['Startjaar', String(sc.startYear)], ['Eindjaar', String(sc.startYear + sc.numberOfYears)],
+        ['Aantal beleggingen', String(sc.assets.length)],
+      ], [
+        iconBtn('edit', 'Scenario bewerken', () => scenarioDialog(sc), 'edit-scenario'),
+        iconBtn('copy', 'Scenario kopiëren', () => { const c = cloneScenario(sc); scenarios.push(c); changed(); toast(`"${c.name}" toegevoegd`); }, 'copy-scenario'),
+      ]));
+    }
+
+    if (assetsView) {
+      lists.push(sc
+        ? this.section('Beleggingen', 'van ' + sc.name, 'Belegging toevoegen', () => assetDialog(sc), 'asset',
+            sc.assets.map(x => ({ id: x.id, title: x.name, subtitle: x.description, count: x.recurringTransactions.length })),
+            'Geen beleggingen in dit scenario', id => remove(sc.assets, id))
+        : h('div', { class: 'empty' }, 'Selecteer een scenario om beleggingen te bekijken'));
+      lists.push(asset
+        ? this.section('Transacties', 'van ' + asset.name, 'Transactie toevoegen', () => transactionDialog(sc, asset), 'transaction',
+            asset.recurringTransactions.map(x => ({ id: x.id, title: x.name, subtitle: `${money(x.principal)} (${x.iterations} keer)` })),
+            'Geen terugkerende transacties', id => remove(asset.recurringTransactions, id))
+        : h('div', { class: 'empty' }, 'Selecteer een belegging om transacties te bekijken'));
+      if (asset) {
+        details.push(this.details('Beleggingsdetails', [
+          ['Naam', asset.name], ['Type', ASSET_TYPES.find(t => t[0] === asset.type)[1]], ['Omschrijving', asset.description],
+          ['Startdatum', `${MONTH_LABELS[asset.startMonth - 1]} ${asset.startYear}`],
+          ['Beginkapitaal', money(asset.initialPrincipal)], ['Rentevoet', comma(asset.interest) + '%'],
+          ...(asset.type === 'RegularSavingsAccount' ? [['Getrouwheidspremie', comma(asset.loyaltyPremium) + '%']] : []),
+          ['Aantal transacties', String(asset.recurringTransactions.length)],
+        ], [iconBtn('edit', 'Belegging bewerken', () => assetDialog(sc, asset), 'edit-asset')]));
+      }
+      if (transaction) {
+        details.push(this.details('Transactiedetails', [
+          ['Naam', transaction.name], ['Bedrag', money(transaction.principal)],
+          ['Startdatum', `${MONTH_LABELS[transaction.startMonth - 1]} ${transaction.startYear}`],
+          ['Frequentie', FREQUENCIES.find(f => f[0] === transaction.frequency)[1]], ['Aantal keren', String(transaction.iterations)],
+        ], [iconBtn('edit', 'Terugkerende transactie bewerken', () => transactionDialog(sc, asset, transaction), 'edit-transaction')]));
+      } else if (asset) {
+        details.push(h('div', {}));
+      }
+    } else {
+      lists.push(sc
+        ? this.section('Gebeurtenissen', 'van ' + sc.name, 'Gebeurtenis toevoegen', () => eventDialog(sc), 'event',
+            sc.scenarioEvents.map(x => ({ id: x.id, title: x.name, subtitle: `${MONTH_LABELS[x.month - 1]} ${x.year}` })),
+            'Geen gebeurtenissen in dit scenario', id => remove(sc.scenarioEvents, id))
+        : h('div', { class: 'empty' }, 'Selecteer een scenario om gebeurtenissen te bekijken'));
+      if (event) {
+        const dot = h('span', { class: 'dot', role: 'img', 'aria-label': event.color });
+        dot.style.background = event.color;
+        details.push(this.details('Gebeurtenisdetails', [
+          ['Naam', event.name], ['Datum', `${MONTH_LABELS[event.month - 1]} ${event.year}`], ['Kleur', dot],
+        ], [iconBtn('edit', 'Gebeurtenis bewerken', () => eventDialog(sc, event), 'edit-event')]));
+      }
+    }
+    if (!details.length) details.push(h('div', { class: 'empty' }, 'Selecteer items om details te bekijken'));
+
+    const viewBtn = (view, label) => h('button', { type: 'button', 'aria-pressed': String(selection.view === view), 'data-fid': 'view-' + view, onclick: () => { selection.view = view; this.update(); } }, label);
+    this.root.replaceChildren(h('div', { class: 'config-inner' },
+      h('div', { class: 'config-head' },
+        h('h2', {}, 'Configuratie'), iconBtn('calc', 'CAGR-calculator', cagrDialog, 'cagr'),
+        h('div', { class: 'seg', role: 'group', 'aria-label': 'Weergave' }, viewBtn('assets', 'Beleggingen'), viewBtn('events', 'Gebeurtenissen'))),
+      h('div', { class: 'lists' }, lists),
+      h('div', { class: 'details' }, details)));
+
+    for (const el of this.root.querySelectorAll('[data-list]')) el.scrollTop = scroll[el.dataset.list] || 0;
+    if (focused) this.root.querySelector(`[data-fid="${CSS.escape(focused)}"]`)?.focus();
+    if (sc?.id !== this.lastScenario) {
+      this.lastScenario = sc?.id;
+      this.onScenarioSelect?.(sc?.id);
+    }
+  }
+}
+
+/* ---------- Chart ---------- */
+
+let clipCount = 0;
+
+class Chart {
+  constructor() {
+    this.visible = new Set(SERIES.filter(x => x.on).map(x => x.key));
+    this.scenarioId = null;
+    this.index = null; // month being read; null means the last one
+    this.table = false;
+    this.clip = 'clip' + (++clipCount);
+
+    this.select = h('select', { 'aria-label': 'Scenario', onchange: () => this.show(this.select.value) });
+    this.tableBtn = h('button', { type: 'button', class: 'btn', 'aria-pressed': 'false', onclick: () => { this.table = !this.table; this.update(); } }, 'Tabel');
+    this.desc = h('div', { class: 'desc' });
+    this.plot = h('div', { class: 'plot', tabindex: '0', role: 'group', 'aria-label': 'Kapitaal in de tijd. Gebruik de pijltoetsen links en rechts om elke maand af te lezen.' });
+    this.tableWrap = h('div', { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Waarden aan het einde van elk jaar', hidden: true });
+    this.readout = h('div', { class: 'readout', role: 'status' });
+    this.values = {};
+    this.legendBtns = {};
+    const legend = h('div', { class: 'legend', role: 'group', 'aria-label': 'Lijnen om te tonen' }, SERIES.map(({ key, label }) => {
+      const swatch = h('span', { class: 'key' });
+      swatch.style.setProperty('--c', `var(--s-${key})`);
+      this.values[key] = h('b', {});
+      return this.legendBtns[key] = h('button', { type: 'button', onclick: () => {
+        if (!this.visible.delete(key)) this.visible.add(key);
+        this.draw();
+      } }, swatch, label, this.values[key]);
+    }));
+    this.root = h('div', { class: 'chart' },
+      h('div', { class: 'chart-head' }, this.select, this.tableBtn), this.desc, this.plot, this.tableWrap, this.readout, legend);
+
+    const read = e => {
+      if (!this.sim) return;
+      const x = e.clientX - this.plot.getBoundingClientRect().left;
+      this.read(Math.round(this.geo.minX + (x - this.geo.left) / this.geo.kx));
+    };
+    this.plot.addEventListener('pointermove', read);
+    this.plot.addEventListener('pointerdown', read);
+    this.plot.addEventListener('pointerleave', () => this.hover?.setAttribute('visibility', 'hidden'));
+    this.plot.addEventListener('blur', () => this.hover?.setAttribute('visibility', 'hidden'));
+    this.plot.addEventListener('keydown', e => {
+      if (!this.sim) return;
+      const last = this.sim.length - 1, at = this.index ?? last;
+      const to = { ArrowLeft: at - 1, ArrowRight: at + 1, PageUp: at - 12, PageDown: at + 12, Home: 0, End: last }[e.key];
+      if (to == null) return;
+      e.preventDefault();
+      this.read(to);
+    });
+    this.observer = new ResizeObserver(() => this.draw());
+    this.observer.observe(this.plot);
+    this.update();
+  }
+
+  show(id) {
+    if (id !== this.scenarioId) this.index = null;
+    this.scenarioId = id;
+    this.update();
+  }
+
+  update() {
+    this.scenario = scenarios.find(x => x.id === this.scenarioId) || scenarios[0] || null;
+    this.scenarioId = this.scenario?.id ?? null;
+    this.select.replaceChildren(...scenarios.map(x => h('option', { value: x.id }, x.name)));
+    if (this.scenarioId) this.select.value = this.scenarioId;
+    this.select.disabled = !scenarios.length;
+    this.desc.textContent = this.scenario ? this.scenario.description : "Geen scenario's beschikbaar";
+    this.sim = this.scenario && simulateScenario(this.scenario);
+    if (this.sim && this.index >= this.sim.length) this.index = null;
+    this.plot.hidden = this.table;
+    this.tableWrap.hidden = !this.table;
+    this.tableBtn.textContent = this.table ? 'Grafiek' : 'Tabel';
+    this.tableBtn.setAttribute('aria-pressed', String(this.table));
+    if (this.table) this.drawTable();
+    this.draw();
+  }
+
+  drawTable() {
+    if (!this.sim) { this.tableWrap.replaceChildren(); return; }
+    const rows = [];
+    for (let i = 12; i < this.sim.length; i += 12) {
+      rows.push(h('tr', {}, h('th', { scope: 'row' }, 'Eind ' + (this.scenario.startYear + i / 12 - 1)),
+        SERIES.map(({ key }) => h('td', {}, fmt(this.sim[i][key])))));
+    }
+    this.tableWrap.replaceChildren(h('table', {},
+      h('thead', {}, h('tr', {}, h('th', { scope: 'col' }, 'Jaar (€)'), SERIES.map(x => h('th', { scope: 'col' }, x.label)))),
+      h('tbody', {}, rows)));
+  }
+
+  /* Stock, bond, cash bond and savings are drawn on top of each other; the rest as they are. */
+  level(entry, key) {
+    switch (key) {
+      case 'stock': return entry.stock + entry.bond + entry.cashBond + entry.savings;
+      case 'bond': return entry.bond + entry.cashBond + entry.savings;
+      case 'cashBond': return entry.cashBond + entry.savings;
+      default: return entry[key];
+    }
+  }
+
+  draw() {
+    for (const { key } of SERIES) this.legendBtns[key].setAttribute('aria-pressed', String(this.visible.has(key)));
+    this.hover = null;
+    const W = this.plot.clientWidth, H = this.plot.clientHeight;
+    if (this.sim && W > 120 && H > 80) this.drawPlot(W, H);
+    else this.plot.replaceChildren();
+    this.showValues();
+  }
+
+  drawPlot(W, H) {
+    const sc = this.scenario, n = this.sim.length;
+    const left = 58, right = W - 10, top = 8, bottom = H - 26;
+    const minX = -3, maxX = n + 2, maxY = sc.maxAmount > 0 ? sc.maxAmount : 1;
+    const kx = (right - left) / (maxX - minX), ky = (bottom - top) / maxY;
+    const px = i => left + (i - minX) * kx, py = v => bottom - v * ky;
+    this.geo = { left, minX, kx, px, py };
+    const svg = s('svg', { 'aria-hidden': 'true' });
+    const clip = s('clipPath', { id: this.clip });
+    clip.append(s('rect', { x: left, y: top, width: right - left, height: bottom - top }));
+    svg.append(clip);
+
+    const grid = s('g', { stroke: 'var(--chart-grid)', 'stroke-width': 1 });
+    const labels = s('g', {});
+    const everyY = [1, 2, 5, 10].find(k => (bottom - top) / 10 * k >= 20) || 10;
+    for (let i = 0; i <= 10; i += everyY) {
+      const v = maxY * i / 10, y = py(v);
+      grid.append(s('line', { x1: left, x2: right, y1: y, y2: y }));
+      const text = maxY > 10000 ? comma(group(String(+(v / 1000).toFixed(2)))) + ' K' : comma(group(String(+v.toFixed(2))));
+      labels.append(s('text', { x: left - 8, y: y + 4, 'text-anchor': 'end' }, text));
+    }
+    const everyX = [1, 2, 5, 10, 20, 50].find(k => kx * 12 * k >= 42) || 100;
+    for (let i = 0; i * 12 < n; i++) {
+      const x = px(i * 12);
+      grid.append(s('line', { x1: x, x2: x, y1: top, y2: bottom }));
+      if (i % everyX === 0) labels.append(s('text', { x, y: bottom + 18, 'text-anchor': 'middle' }, sc.startYear + i));
+    }
+    svg.append(grid, labels);
+
+    const marks = s('g', { 'clip-path': `url(#${this.clip})` });
+    for (const { key } of SERIES) {
+      if (!this.visible.has(key)) continue;
+      const line = this.sim.map((e, i) => `${i ? 'L' : 'M'}${px(i).toFixed(1)} ${py(this.level(e, key)).toFixed(1)}`).join('');
+      marks.append(
+        s('path', { d: `${line}L${px(n - 1).toFixed(1)} ${bottom}L${px(0).toFixed(1)} ${bottom}Z`, fill: `var(--s-${key})`, 'fill-opacity': .12 }),
+        s('path', { d: line, fill: 'none', stroke: `var(--s-${key})`, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+    }
+    svg.append(marks);
+
+    sc.scenarioEvents.forEach((e, i) => {
+      const at = (e.year - sc.startYear) * 12 + e.month;
+      if (at < minX || at > maxX) return;
+      const x = px(at), flip = x > left + (right - left) * .75;
+      const rows = Math.max(1, Math.floor((bottom - top) * .6 / 17));
+      svg.append(s('line', { x1: x, x2: x, y1: top, y2: bottom, stroke: e.color, 'stroke-width': 1.5 }),
+        s('text', { class: 'event', x: x + (flip ? -6 : 6), y: top + 14 + (i % rows) * 17, 'text-anchor': flip ? 'end' : 'start' }, e.name));
+    });
+
+    this.hover = s('g', { visibility: 'hidden' });
+    svg.append(this.hover);
+    this.plot.replaceChildren(svg);
+  }
+
+  read(i) {
+    this.index = Math.max(0, Math.min(this.sim.length - 1, i));
+    this.showValues();
+    if (!this.hover) return;
+    const { px, py } = this.geo, x = px(this.index), entry = this.sim[this.index];
+    const y0 = py(0), y1 = py(Math.max(this.scenario.maxAmount, 0));
+    this.hover.replaceChildren(s('line', { x1: x, x2: x, y1, y2: y0, stroke: '#fff', 'stroke-opacity': .5 }));
+    for (const { key } of SERIES) {
+      if (!this.visible.has(key)) continue;
+      const y = py(this.level(entry, key));
+      if (y < y1 - 1 || y > y0 + 1) continue;
+      this.hover.append(s('circle', { cx: x, cy: y, r: 4, fill: `var(--s-${key})`, stroke: '#fff', 'stroke-width': 2 }));
+    }
+    this.hover.setAttribute('visibility', 'visible');
+  }
+
+  showValues() {
+    const i = this.sim ? this.index ?? this.sim.length - 1 : 0;
+    const entry = this.sim ? this.sim[i] : emptyMonth();
+    for (const { key } of SERIES) this.values[key].textContent = fmt(entry[key]) + ' €';
+    const capital = entry.stock + entry.bond + entry.savings + entry.cashBond;
+    const pct = capital ? entry.interest / capital * 100 : 0;
+    this.readout.textContent = this.sim
+      ? `na ${Math.floor(i / 12)} jaar en ${String(i % 12).padStart(2, '0')} maanden, totaal: ${fmt(entry.total)} € (${comma(pct.toFixed(2))}%)` : '';
+  }
+
+  dispose() { this.observer.disconnect(); }
+}
+
+/* ---------- Pages and navigation ---------- */
+
+const chartsPage = (count, cls) => () => {
+  const charts = Array.from({ length: count }, () => new Chart());
+  return {
+    root: h('div', { class: 'charts ' + cls }, charts.map(c => c.root)),
+    update: () => charts.forEach(c => c.update()),
+    dispose: () => charts.forEach(c => c.dispose()),
+  };
+};
+
+let split = 0.5;
+function bothPage() {
+  const chart = new Chart();
+  const config = new ConfigPage(id => chart.show(id));
+  const view = h('div', { class: 'pane view' }, chart.root);
+  const bar = h('div', { class: 'splitter', role: 'separator', tabindex: '0', 'aria-orientation': 'vertical', 'aria-label': 'Grootte van de grafiek aanpassen', 'aria-valuemin': '20', 'aria-valuemax': '80' });
+  const root = h('div', { class: 'both' }, view, bar, h('div', { class: 'pane cfg' }, config.root));
+  const setSplit = v => {
+    split = Math.max(.2, Math.min(.8, v));
+    view.style.width = split * 100 + '%';
+    bar.setAttribute('aria-valuenow', String(Math.round(split * 100)));
+  };
+  setSplit(split);
+  bar.addEventListener('pointerdown', e => { bar.setPointerCapture(e.pointerId); e.preventDefault(); });
+  bar.addEventListener('pointermove', e => {
+    if (!bar.hasPointerCapture(e.pointerId)) return;
+    const box = root.getBoundingClientRect();
+    setSplit((e.clientX - box.left) / box.width);
+  });
+  bar.addEventListener('keydown', e => {
+    const step = { ArrowLeft: -.02, ArrowRight: .02 }[e.key];
+    if (step) { e.preventDefault(); setSplit(split + step); }
+  });
+  return { root, update: () => { config.update(); chart.update(); }, dispose: () => chart.dispose() };
+}
+
+const PAGES = [
+  ['config', 'Configuratie', () => new ConfigPage()],
+  ['graph', 'Grafiek', chartsPage(1, 'one')],
+  ['grid', 'Raster', chartsPage(4, 'four')],
+  ['side', 'Naast elkaar', chartsPage(2, 'two')],
+  ['both', 'Beide', bothPage],
+];
+let page = null, pageIndex = 0, railOpen = window.innerWidth > 1000;
+
+function drawRail() {
+  const rail = document.getElementById('rail');
+  const refocus = rail.contains(document.activeElement) ? document.activeElement.dataset.fid : null;
+  rail.classList.toggle('collapsed', !railOpen);
+  const toggle = iconBtn(railOpen ? 'left' : 'right', railOpen ? 'Menu inklappen' : 'Menu uitklappen', () => { railOpen = !railOpen; drawRail(); }, 'rail');
+  toggle.classList.add('toggle');
+  rail.replaceChildren(...PAGES.map(([name, label], i) => h('button', {
+    type: 'button', class: 'dest', title: label, 'aria-label': label, 'data-fid': 'nav-' + name,
+    'aria-current': i === pageIndex ? 'page' : null, onclick: () => go(i),
+  }, icon(name), h('span', {}, label))), toggle);
+  if (refocus) rail.querySelector(`[data-fid="${refocus}"]`)?.focus();
+}
+function go(i) {
+  page?.dispose?.();
+  pageIndex = i;
+  page = PAGES[i][2]();
+  const main = document.getElementById('main');
+  main.replaceChildren(page.root);
+  main.scrollTop = 0;
+  drawRail();
+}
+
+/* ---------- Import and export ---------- */
+
+document.getElementById('export').addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([toFile(scenarios)], { type: 'application/json' }));
+  h('a', { href: url, download: 'capitalPlanning.json' }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+document.getElementById('import').addEventListener('click', () => document.getElementById('file').click());
+document.getElementById('file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  let incoming;
+  try {
+    incoming = fromFile(await file.text());
+    if (!incoming.length) throw new Error("er staan geen scenario's in");
+  } catch (err) {
+    const dlg = openDialog('Dit bestand kan niet worden geïmporteerd', h('p', {}, `${file.name} is geen bruikbaar plan: ${err.message}. Je huidige plan is niet gewijzigd.`),
+      h('div', { class: 'actions' }, h('button', { type: 'button', class: 'btn filled', onclick: () => dlg.close() }, 'OK')));
+    return;
+  }
+  const count = n => `${n} scenario${n === 1 ? '' : "'s"}`;
+  const dlg = openDialog('Huidige plan vervangen?',
+    h('p', {}, `${file.name} bevat ${count(incoming.length)}. Importeren vervangt je huidige plan (${count(scenarios.length)}). Exporteer eerst als je dat wilt bewaren.`),
+    h('div', { class: 'actions' },
+      h('button', { type: 'button', class: 'btn flat', onclick: () => dlg.close() }, 'Annuleren'),
+      h('button', { type: 'button', class: 'btn filled', onclick: () => { scenarios = incoming; changed(); dlg.close(); toast('Plan geïmporteerd'); } }, 'Vervangen')));
+});
+
+load();
+go(0);
+</script>
+</body>
+</html>
